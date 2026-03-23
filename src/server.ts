@@ -9,6 +9,11 @@ import { initializeSocketServer } from './lib/socket/server'
 // This avoids the AsyncLocalStorage conflict with Next.js 15
 const SOCKET_PORT = parseInt(process.env.SOCKET_PORT || '3001', 10)
 const NEXT_URL = process.env.SERVER_URL || 'http://localhost:3000'
+// Additional allowed origins for production (comma-separated)
+const ALLOWED_ORIGINS = process.env.SOCKET_ALLOWED_ORIGINS 
+  ? process.env.SOCKET_ALLOWED_ORIGINS.split(',').map(s => s.trim())
+  : []
+const ALL_ORIGINS = [NEXT_URL, ...ALLOWED_ORIGINS]
 
 async function main() {
   // Initialize Payload CMS (for database access)
@@ -26,8 +31,10 @@ async function main() {
     
     // CORS preflight for socket.io
     if (req.method === 'OPTIONS') {
+      const origin = req.headers.origin
+      const allowedOrigin = origin && ALL_ORIGINS.includes(origin) ? origin : ALL_ORIGINS[0]
       res.writeHead(204, {
-        'Access-Control-Allow-Origin': NEXT_URL,
+        'Access-Control-Allow-Origin': allowedOrigin,
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
         'Access-Control-Allow-Credentials': 'true',
@@ -43,7 +50,7 @@ async function main() {
   // Initialize Socket.IO with in-memory adapter
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: NEXT_URL,
+      origin: ALL_ORIGINS,
       methods: ['GET', 'POST'],
       credentials: true,
     },
