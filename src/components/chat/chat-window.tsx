@@ -1,0 +1,387 @@
+'use client'
+
+import { useEffect, useRef, useState, useCallback } from 'react'
+import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { MessageBubble } from './message-bubble'
+import { useSocket } from '@/components/socket-provider'
+import { useChatStore } from '@/stores/chat-store'
+import type { ApiAppointment } from '@/lib/api/types'
+import type { ApiMessageAttachment } from '@/lib/api/messages'
+import { cn } from '@/lib/utils'
+import { getBaseUrl } from '@/lib/api/fetch'
+import { VideoCall } from './video-call'
+import { useCallStore } from '@/stores/call-store'
+
+interface ChatWindowProps {
+  appointment: ApiAppointment
+  currentSenderType: 'user' | 'doctor'
+  currentSenderId: number
+  onBack?: () => void
+}
+
+export function ChatWindow({
+  appointment,
+  currentSenderType,
+  currentSenderId,
+  onBack,
+}: ChatWindowProps) {
+  const [inputValue, setInputValue] = useState('')
+  const [isTyping, setIsTyping] = useState(false)
+  const [isTabVisible, setIsTabVisible] = useState(true)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [uploadedAttachment, setUploadedAttachment] = useState<ApiMessageAttachment | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  const { sendMessage, joinRoom, leaveRoom, markAsRead, startTyping, stopTyping, isConnected } = useSocket()
+  const { messages, loadMessages, loadingMessages, typingUsers, setActiveChat } = useChatStore()
+  const { status: callStatus, setStatus: setCallStatus } = useCallStore()
+
+  const appointmentMessages = messages[appointment.id] || []
+  const isLoading = loadingMessages[appointment.id]
+  const typingUser = typingUsers[appointment.id]
+
+  // Get the other party name
+  const otherPartyName = currentSenderType === 'user' 
+    ? appointment.doctorName || 'Врач'
+    : appointment.userName || 'Пациент'
+
+  // Track tab visibility
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      setIsTabVisible(document.visibilityState === 'visible')
+    }
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [])
+
+  // Join room and load messages on mount - only when appointment changes
+  useEffect(() => {
+    setActiveChat(appointment.id)
+    joinRoom(appointment.id)
+    loadMessages(appointment.id)
+
+    return () => {
+      leaveRoom(appointment.id)
+      setActiveChat(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appointment.id])
+  
+  // Mark as read when chat opens and tab is visible
+  useEffect(() => {
+    if (isTabVisible) {
+      markAsRead(appointment.id)
+    }
+  }, [appointment.id, isTabVisible, markAsRead])
+
+  // Scroll to bottom when messages change
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [appointmentMessages])
+
+  // Mark as read when new messages arrive - ONLY if tab is visible
+  useEffect(() => {
+    if (appointmentMessages.length > 0 && isTabVisible) {
+      markAsRead(appointment.id)
+    }
+  }, [appointmentMessages.length, appointment.id, markAsRead, isTabVisible])
+
+  // Mark as read when tab becomes visible
+  useEffect(() => {
+    if (isTabVisible && appointmentMessages.length > 0) {
+      markAsRead(appointment.id)
+    }
+  }, [isTabVisible, appointmentMessages.length, appointment.id, markAsRead])
+
+  // Clear attachment when appointment changes
+  useEffect(() => {
+    setSelectedFile(null)
+    setUploadedAttachment(null)
+    setIsUploading(false)
+  }, [appointment.id])
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    // Max 10MB
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Файл слишком большой. Максимальный размер: 10MB')
+      return
+    }
+
+    setSelectedFile(file)
+    setIsUploading(true)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const baseUrl = getBaseUrl()
+      const response = await fetch(`${baseUrl}/api/media`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      })
+
+      if (!response.ok) {
+        throw new Error('Ошибка загрузки файла')
+      }
+
+      const data = await response.json()
+      setUploadedAttachment({
+        id: data.doc.id,
+        url: data.doc.url,
+        filename: data.doc.filename,
+        mimeType: data.doc.mimeType,
+        filesize: data.doc.filesize,
+        width: data.doc.width,
+        height: data.doc.height,
+      })
+    } catch (err) {
+      console.error('Upload error:', err)
+      alert('Не удалось загрузить файл')
+      setSelectedFile(null)
+    } finally {
+      setIsUploading(false)
+    }
+
+    // Reset input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
+  const handleRemoveAttachment = () => {
+    setSelectedFile(null)
+    setUploadedAttachment(null)
+  }
+
+  const handleTyping = useCallback(() => {
+    if (!isTyping) {
+      setIsTyping(true)
+      startTyping(appointment.id)
+    }
+
+    // Clear existing timeout
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+    }
+
+    // Set new timeout to stop typing
+    typingTimeoutRef.current = setTimeout(() => {
+      setIsTyping(false)
+      stopTyping(appointment.id)
+    }, 2000)
+  }, [isTyping, appointment.id, startTyping, stopTyping])
+
+  const handleSend = () => {
+    const text = inputValue.trim()
+    const hasAttachment = uploadedAttachment !== null
+    
+    // Need either text or attachment
+    if (!text && !hasAttachment) return
+    
+    // Don't send while uploading
+    if (isUploading) return
+
+    sendMessage(appointment.id, text, uploadedAttachment?.id)
+    setInputValue('')
+    setSelectedFile(null)
+    setUploadedAttachment(null)
+    setIsTyping(false)
+    stopTyping(appointment.id)
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSend()
+    }
+  }
+
+  const handleStartCall = () => {
+    setCallStatus('calling')
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-background">
+      {/* Video Call Overlay */}
+      <VideoCall
+        appointmentId={appointment.id}
+        currentSenderType={currentSenderType}
+        currentSenderId={currentSenderId}
+        otherPartyName={otherPartyName}
+      />
+      
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-card">
+        {onBack && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 md:hidden"
+            onClick={onBack}
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+        )}
+        <div className="flex-1 min-w-0">
+          <h2 className="font-semibold text-foreground truncate">{otherPartyName}</h2>
+          <p className="text-xs text-muted-foreground">
+            {appointment.specialty && <span>{appointment.specialty} • </span>}
+            {appointment.date}, {appointment.time}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          onClick={handleStartCall}
+          disabled={!isConnected || callStatus !== 'idle'}
+          title="Начать видеозвонок"
+        >
+          <Video className="w-5 h-5" />
+        </Button>
+        <div className={cn(
+          'w-2 h-2 rounded-full shrink-0',
+          isConnected ? 'bg-green-500' : 'bg-muted-foreground'
+        )} />
+      </div>
+
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {isLoading ? (
+          <div className="flex items-center justify-center h-full">
+            <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          </div>
+        ) : appointmentMessages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-center">
+            <p className="text-muted-foreground text-sm">
+              Нет сообщений
+            </p>
+            <p className="text-muted-foreground text-xs mt-1">
+              Начните диалог, отправив первое сообщение
+            </p>
+          </div>
+        ) : (
+          appointmentMessages.map((message) => (
+            <MessageBubble
+              key={message.id}
+              message={message}
+              isOwn={message.senderType === currentSenderType && message.senderId === currentSenderId}
+            />
+          ))
+        )}
+        
+        {/* Typing indicator */}
+        {typingUser && typingUser.senderType !== currentSenderType && (
+          <div className="flex items-center gap-2 text-muted-foreground text-sm">
+            <div className="flex gap-1">
+              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+              <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+            <span>{otherPartyName} печатает...</span>
+          </div>
+        )}
+        
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input */}
+      <div className="p-4 border-t border-border bg-card">
+        {/* Attachment preview */}
+        {selectedFile && (
+          <div className="mb-3 p-2 bg-muted rounded-lg flex items-center gap-2">
+            {uploadedAttachment && uploadedAttachment.mimeType?.startsWith('image/') ? (
+              <img 
+                src={uploadedAttachment.url} 
+                alt={selectedFile.name}
+                className="w-12 h-12 object-cover rounded"
+              />
+            ) : (
+              <div className="w-12 h-12 bg-background rounded flex items-center justify-center">
+                <FileIcon className="w-6 h-6 text-muted-foreground" />
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-sm truncate">{selectedFile.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {isUploading ? 'Загрузка...' : `${(selectedFile.size / 1024).toFixed(1)} KB`}
+              </p>
+            </div>
+            {isUploading ? (
+              <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                onClick={handleRemoveAttachment}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
+        )}
+        
+        <div className="flex items-center gap-2">
+          {/* Hidden file input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            onChange={handleFileSelect}
+            accept="image/*,.pdf,.doc,.docx,.txt"
+          />
+          
+          {/* Attach button */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!isConnected || isUploading}
+          >
+            <Paperclip className="w-4 h-4" />
+          </Button>
+          
+          <Input
+            value={inputValue}
+            onChange={(e) => {
+              setInputValue(e.target.value)
+              handleTyping()
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Введите сообщение..."
+            className="flex-1"
+            disabled={!isConnected}
+          />
+          <Button
+            onClick={handleSend}
+            disabled={(!inputValue.trim() && !uploadedAttachment) || !isConnected || isUploading}
+            size="icon"
+          >
+            <Send className="w-4 h-4" />
+          </Button>
+        </div>
+        {!isConnected && (
+          <p className="text-xs text-destructive mt-2">
+            Нет подключения к серверу. Переподключение...
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
