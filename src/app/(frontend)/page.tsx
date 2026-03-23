@@ -8,6 +8,10 @@ import { SectionReveal } from "@/components/section-reveal";
 import { Suspense } from "react";
 import { fetchSiteSettingsLocal } from "@/lib/api/site-settings.server";
 
+// Enable ISR - revalidate on-demand via revalidateTag, 
+// or automatically every 60 seconds as fallback
+export const revalidate = 60;
+
 export default async function HomePage() {
   // Use Payload Local API directly to avoid fetch issues during build
   const siteSettings = await fetchSiteSettingsLocal();
