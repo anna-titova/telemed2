@@ -72,13 +72,17 @@ export function SocketProvider({ children, currentSenderType, currentSenderId }:
   }, [currentSenderType, currentSenderId])
 
   useEffect(() => {
-    // Connect to the separate Socket.io server on port 3001
+    // Connect to the separate Socket.io server
+    // In production, use the same domain with a custom path (proxied via nginx)
+    // In development, connect directly to port 3001
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:3001'
+    const socketPath = process.env.NEXT_PUBLIC_SOCKET_PATH || '/socket.io'
 
     const newSocket = io(socketUrl, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
       autoConnect: true,
+      path: socketPath,
     })
 
     newSocket.on('connect', () => {

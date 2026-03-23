@@ -190,14 +190,16 @@ export function VideoCall({
       const myPeerId = generatePeerId()
       const peerHost = process.env.NEXT_PUBLIC_PEER_HOST || 'localhost'
       const peerPort = parseInt(process.env.NEXT_PUBLIC_PEER_PORT || '3002', 10)
+      const peerPath = process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs'
+      const isProduction = process.env.NODE_ENV === 'production'
       
-      console.log('[PeerJS] Initializing with ID:', myPeerId)
+      console.log('[PeerJS] Initializing with ID:', myPeerId, 'host:', peerHost, 'port:', peerPort, 'path:', peerPath)
       
       const newPeer = new Peer(myPeerId, {
         host: peerHost,
         port: peerPort,
-        path: '/peerjs',
-        secure: process.env.NODE_ENV === 'production',
+        path: peerPath,
+        secure: isProduction,
       })
 
       newPeer.on('open', (id) => {
