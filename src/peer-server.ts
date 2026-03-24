@@ -2,8 +2,10 @@ import 'dotenv/config'
 import { PeerServer } from 'peer'
 
 const PEER_PORT = parseInt(process.env.PEER_PORT || '3002', 10)
-// Убираем trailing slash из пути
-const PEER_PATH = (process.env.PEER_PATH || '/peerjs').replace(/\/+$/, '')
+// PeerServer автоматически добавляет /peerjs, поэтому передаём только базовый путь
+const PEER_PATH = (process.env.PEER_PATH || '/peerjs')
+  .replace(/\/+$/, '') // Убираем trailing slash
+  .replace(/\/peerjs\/?$/, '') // Убираем /peerjs с конца
 const NEXT_URL = process.env.SERVER_URL || 'http://localhost:3000'
 const ALLOWED_ORIGINS = process.env.SOCKET_ALLOWED_ORIGINS?.replace(/\/+$/, '') || 'http://localhost:3000'
 
