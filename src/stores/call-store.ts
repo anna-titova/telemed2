@@ -36,8 +36,8 @@ interface CallState {
   setAppointmentId: (id: number | null) => void
   setRemotePeerId: (peerId: string | null) => void
   setCallerName: (name: string | null) => void
-  toggleVideo: () => void
-  toggleAudio: () => void
+  toggleVideo: (enabled?: boolean) => void
+  toggleAudio: (enabled?: boolean) => void
   
   // Complex actions
   startCall: (appointmentId: number, remotePeerId: string) => void
@@ -73,24 +73,26 @@ export const useCallStore = create<CallState>((set, get) => ({
   setRemotePeerId: (peerId) => set({ remotePeerId: peerId }),
   setCallerName: (name) => set({ callerName: name }),
   
-  toggleVideo: () => {
+  toggleVideo: (enabled?: boolean) => {
     const { localStream, isVideoEnabled } = get()
+    const newValue = enabled !== undefined ? enabled : !isVideoEnabled
     if (localStream) {
       localStream.getVideoTracks().forEach((track) => {
-        track.enabled = !isVideoEnabled
+        track.enabled = newValue
       })
     }
-    set({ isVideoEnabled: !isVideoEnabled })
+    set({ isVideoEnabled: newValue })
   },
   
-  toggleAudio: () => {
+  toggleAudio: (enabled?: boolean) => {
     const { localStream, isAudioEnabled } = get()
+    const newValue = enabled !== undefined ? enabled : !isAudioEnabled
     if (localStream) {
       localStream.getAudioTracks().forEach((track) => {
-        track.enabled = !isAudioEnabled
+        track.enabled = newValue
       })
     }
-    set({ isAudioEnabled: !isAudioEnabled })
+    set({ isAudioEnabled: newValue })
   },
 
   startCall: (appointmentId, remotePeerId) => {
