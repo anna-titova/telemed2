@@ -140,12 +140,17 @@ export function VideoCall({
   // Wrap peer ready check in a Promise
   const waitForPeerReady = useCallback((): Promise<boolean> => {
     return new Promise((resolve) => {
+      console.log('[v0] waitForPeerReady called, peerRef.current:', !!peerRef.current, 'open:', peerRef.current?.open, 'destroyed:', peerRef.current?.destroyed)
+      
       if (peerRef.current?.open) {
         resolve(true)
         return
       }
       
+      let attempts = 0
       const checkInterval = setInterval(() => {
+        attempts++
+        console.log('[v0] Checking peer ready, attempt:', attempts, 'open:', peerRef.current?.open)
         if (peerRef.current?.open) {
           clearInterval(checkInterval)
           resolve(true)
@@ -155,6 +160,7 @@ export function VideoCall({
       // Timeout after 3 seconds
       setTimeout(() => {
         clearInterval(checkInterval)
+        console.log('[v0] waitForPeerReady timeout, final state - open:', peerRef.current?.open)
         resolve(peerRef.current?.open ?? false)
       }, 3000)
     })
@@ -264,10 +270,11 @@ export function VideoCall({
       
       const peerHost = process.env.NEXT_PUBLIC_PEER_HOST || 'localhost'
       const peerPort = parseInt(process.env.NEXT_PUBLIC_PEER_PORT || '3002', 10)
-      const peerPath = process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs'
+      // Убираем trailing slash из пути, т.к. PeerJS сам добавляет его
+      const peerPath = (process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs').replace(/\/+$/, '')
       const isProduction = process.env.NODE_ENV === 'production'
       
-      console.log('[PeerJS] Initializing with ID:', stablePeerId, 'host:', peerHost, 'port:', peerPort, 'path:', peerPath)
+      console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, isProduction, stablePeerId })
       
       const newPeer = new Peer(stablePeerId, {
         host: peerHost,
