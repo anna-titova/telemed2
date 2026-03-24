@@ -2,12 +2,13 @@ import 'dotenv/config'
 import { PeerServer } from 'peer'
 
 const PEER_PORT = parseInt(process.env.PEER_PORT || '3002', 10)
+const PEER_PATH = process.env.PEER_PATH || '/peerjs'
 const NEXT_URL = process.env.SERVER_URL || 'http://localhost:3000'
 
 // Create PeerJS server for WebRTC signaling
 const peerServer = PeerServer({
   port: PEER_PORT,
-  path: '/peerjs',
+  path: PEER_PATH,
   // Allow all origins for development
   corsOptions: {
     origin: [NEXT_URL, 'http://localhost:3000'],
@@ -28,5 +29,5 @@ peerServer.on('error', (error) => {
 })
 
 console.log(`[PeerJS] Server started on port ${PEER_PORT}`)
-console.log(`[PeerJS] Path: /peerjs`)
+console.log(`[PeerJS] Path: ${PEER_PATH}`)
 console.log(`[PeerJS] Accepting connections from: ${NEXT_URL}`)
