@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useCallStore } from '@/stores/call-store'
 import { useSocket } from '@/components/socket-provider'
 import { cn } from '@/lib/utils'
+import type Peer from 'peerjs'
 import type { MediaConnection } from 'peerjs'
 
 interface VideoCallProps {
@@ -23,9 +24,9 @@ export function VideoCall({
 }: VideoCallProps) {
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
-  const peerRef = useRef<import('peerjs').default | null>(null)
+  const peerRef = useRef<Peer | null>(null)
   const callInitiatedRef = useRef(false)
-  const incomingCallHandlerRef = useRef<((call: MediaConnection) => void) | null>(null)
+  const callAnsweredRef = useRef(false) // Track if we already answered to prevent double answer
   
   // Generate peerId once on mount and store in state
   const [stablePeerId] = useState(() => {
@@ -64,13 +65,7 @@ export function VideoCall({
   // End call handler
   const handleEndCall = useCallback(() => {
     console.log('[VideoCall] Ending call')
-    
-    // Cleanup incoming call handler if exists
-    if (incomingCallHandlerRef.current && peerRef.current) {
-      peerRef.current.off('call', incomingCallHandlerRef.current)
-      incomingCallHandlerRef.current = null
-    }
-    
+    callAnsweredRef.current = false
     endCallSocket(appointmentId)
     endCallStore()
   }, [appointmentId, endCallSocket, endCallStore])
@@ -189,23 +184,34 @@ export function VideoCall({
     }
   }, [currentSenderType, appointmentId, initiateCallSocket, setLocalStream, setStatus, getMediaStream, waitForPeerReady])
 
-  // Setup call event handlers
-  const setupCallHandlers = useCallback((call: MediaConnection) => {
-    call.on('stream', (remoteStream) => {
+  // Setup call event handlers - returns cleanup function
+  const setupCallHandlers = useCallback((call: MediaConnection): (() => void) => {
+    const onStream = (remoteStream: MediaStream) => {
       console.log('[PeerJS] Received remote stream')
       setRemoteStream(remoteStream)
       setStatus('connected')
-    })
+    }
 
-    call.on('close', () => {
+    const onClose = () => {
       console.log('[PeerJS] Call closed')
       handleEndCall()
-    })
+    }
 
-    call.on('error', (err) => {
+    const onError = (err: Error) => {
       console.error('[PeerJS] Call error:', err)
       handleEndCall()
-    })
+    }
+
+    call.on('stream', onStream)
+    call.on('close', onClose)
+    call.on('error', onError)
+
+    // Return cleanup function
+    return () => {
+      call.off('stream', onStream)
+      call.off('close', onClose)
+      call.off('error', onError)
+    }
   }, [setRemoteStream, setStatus, handleEndCall])
 
   // Initialize PeerJS - always connect so we can receive calls
@@ -295,11 +301,6 @@ export function VideoCall({
 
     return () => {
       destroyed = true
-      // Cleanup any call handler
-      if (incomingCallHandlerRef.current && peerRef.current) {
-        peerRef.current.off('call', incomingCallHandlerRef.current)
-        incomingCallHandlerRef.current = null
-      }
       if (peerRef.current) {
         peerRef.current.destroy()
         peerRef.current = null
@@ -329,6 +330,7 @@ export function VideoCall({
     }
     if (status === 'idle') {
       callInitiatedRef.current = false
+      callAnsweredRef.current = false
     }
   }, [status, localStream, startCall])
 
@@ -339,20 +341,31 @@ export function VideoCall({
       
       const call = peerRef.current.call(remotePeerId, localStream)
       setCurrentCall(call)
-      setupCallHandlers(call)
+      const cleanup = setupCallHandlers(call)
+      return cleanup
     }
   }, [remotePeerId, status, localStream, setCurrentCall, setupCallHandlers])
 
   // Handle answering when currentCall is set (centralized approach)
+  // Prevents double answer with callAnsweredRef
   useEffect(() => {
-    if (status === 'connecting' && currentCall && localStream) {
-      console.log('[VideoCall] Answering PeerJS call with stream')
-      currentCall.answer(localStream)
-      setupCallHandlers(currentCall)
+    if (status === 'connecting' && currentCall && !callAnsweredRef.current) {
+      callAnsweredRef.current = true
+      
+      if (localStream) {
+        console.log('[VideoCall] Answering PeerJS call with stream')
+        currentCall.answer(localStream)
+      } else {
+        console.warn('[VideoCall] Answering without local stream (receive-only mode)')
+        currentCall.answer()
+      }
+      
+      const cleanup = setupCallHandlers(currentCall)
+      return cleanup
     }
   }, [status, currentCall, localStream, setupCallHandlers])
 
-  // Answer incoming call
+  // Answer incoming call - only signals via socket, actual PeerJS answer is in useEffect
   const handleAnswerCall = useCallback(async () => {
     if (!peerRef.current || !peerId) {
       console.error('[PeerJS] Peer not ready')
@@ -368,17 +381,9 @@ export function VideoCall({
       setLocalStream(stream)
     }
     
-    // Signal via socket that we're answering
+    // Only signal via socket! PeerJS answer will be handled in useEffect below
     answerCallSocket(appointmentId, peerId)
-    
-    // If we already have the PeerJS call object, the useEffect will handle answering
-    if (currentCall && stream) {
-      console.log('[VideoCall] Answering existing PeerJS call')
-      currentCall.answer(stream)
-      setupCallHandlers(currentCall)
-    }
-    // Otherwise, wait for the PeerJS call to arrive (handled by central 'call' listener)
-  }, [peerId, currentCall, appointmentId, answerCallSocket, getMediaStream, setLocalStream, setStatus, setupCallHandlers])
+  }, [peerId, appointmentId, answerCallSocket, getMediaStream, setLocalStream, setStatus])
 
   // Decline incoming call
   const handleDeclineCall = useCallback(() => {
