@@ -1,13 +1,16 @@
 'use client'
 
 import { useEffect, useRef, useCallback, useState } from 'react'
-import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, X } from 'lucide-react'
+import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, X, Wifi, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCallStore } from '@/stores/call-store'
 import { useSocket } from '@/components/socket-provider'
 import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 import type Peer from 'peerjs'
 import type { MediaConnection } from 'peerjs'
+
+type ConnectionQuality = 'good' | 'medium' | 'poor' | 'unknown'
 
 interface VideoCallProps {
   appointmentId: number
@@ -29,6 +32,12 @@ export function VideoCall({
   // Ref, а не state, потому что изменение не требует ре-рендера,
   // а нужно только для логического флага внутри эффектов
   const callAnsweredRef = useRef(false)
+  const reconnectAttemptsRef = useRef(0)
+  const maxReconnectAttempts = 3
+  const statsIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  
+  // Connection quality state
+  const [connectionQuality, setConnectionQuality] = useState<ConnectionQuality>('unknown')
   
   // Generate peerId once on mount and store in state
   const [stablePeerId] = useState(() => {
@@ -91,6 +100,7 @@ export function VideoCall({
       return stream
     } catch (err) {
       console.warn('[VideoCall] Failed to get video + audio:', err)
+      toast.warning('Не удалось получить доступ к камере и микрофону, пробуем альтернативы...')
     }
     
     // Fallback: try audio only
@@ -102,6 +112,7 @@ export function VideoCall({
       })
       console.log('[VideoCall] Got audio-only stream')
       toggleVideo(false) // Explicitly disable video
+      toast.info('Камера недоступна, звонок будет только аудио')
       return stream
     } catch (err) {
       console.warn('[VideoCall] Failed to get audio only:', err)
@@ -116,9 +127,11 @@ export function VideoCall({
       })
       console.log('[VideoCall] Got video-only stream')
       toggleAudio(false) // Explicitly disable audio
+      toast.info('Микрофон недоступен, звонок будет только видео')
       return stream
     } catch (err) {
       console.error('[VideoCall] Failed to get any media stream:', err)
+      toast.error('Не удалось получить доступ к камере или микрофону. Проверьте разрешения в браузере.')
     }
     
     return null
@@ -127,12 +140,17 @@ export function VideoCall({
   // Wrap peer ready check in a Promise
   const waitForPeerReady = useCallback((): Promise<boolean> => {
     return new Promise((resolve) => {
+      console.log('[v0] waitForPeerReady called, peerRef.current:', !!peerRef.current, 'open:', peerRef.current?.open, 'destroyed:', peerRef.current?.destroyed)
+      
       if (peerRef.current?.open) {
         resolve(true)
         return
       }
       
+      let attempts = 0
       const checkInterval = setInterval(() => {
+        attempts++
+        console.log('[v0] Checking peer ready, attempt:', attempts, 'open:', peerRef.current?.open)
         if (peerRef.current?.open) {
           clearInterval(checkInterval)
           resolve(true)
@@ -142,6 +160,7 @@ export function VideoCall({
       // Timeout after 3 seconds
       setTimeout(() => {
         clearInterval(checkInterval)
+        console.log('[v0] waitForPeerReady timeout, final state - open:', peerRef.current?.open)
         resolve(peerRef.current?.open ?? false)
       }, 3000)
     })
@@ -153,6 +172,7 @@ export function VideoCall({
     
     if (!peerReady) {
       console.error('[PeerJS] Peer not ready after waiting')
+      toast.error('Ошибка подключения к серверу звонков. Попробуйте позже.')
       setStatus('idle')
       return
     }
@@ -163,6 +183,7 @@ export function VideoCall({
       
       if (!stream) {
         console.error('[VideoCall] Could not get any media stream')
+        toast.error('Невозможно начать звонок без доступа к камере или микрофону')
         setStatus('idle')
         return
       }
@@ -188,6 +209,7 @@ export function VideoCall({
       console.log('[VideoCall] Call signaled via socket, waiting for answer...')
     } catch (err) {
       console.error('[VideoCall] Failed to start call:', err)
+      toast.error('Ошибка при инициации звонка. Попробуйте еще раз.')
       setStatus('idle')
     }
   }, [currentSenderType, appointmentId, initiateCallSocket, setLocalStream, setStatus, getMediaStream, waitForPeerReady])
@@ -209,6 +231,7 @@ export function VideoCall({
 
     const onError = (err: Error) => {
       console.error('[PeerJS] Call error:', err)
+      toast.error('Ошибка соединения. Звонок завершен.')
       handleEndCallRef.current()
     }
 
@@ -247,10 +270,11 @@ export function VideoCall({
       
       const peerHost = process.env.NEXT_PUBLIC_PEER_HOST || 'localhost'
       const peerPort = parseInt(process.env.NEXT_PUBLIC_PEER_PORT || '3002', 10)
-      const peerPath = process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs'
+      // Убираем trailing slash из пути, т.к. PeerJS сам добавляет его
+      const peerPath = (process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs').replace(/\/+$/, '')
       const isProduction = process.env.NODE_ENV === 'production'
       
-      console.log('[PeerJS] Initializing with ID:', stablePeerId, 'host:', peerHost, 'port:', peerPort, 'path:', peerPath)
+      console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, isProduction, stablePeerId })
       
       const newPeer = new Peer(stablePeerId, {
         host: peerHost,
@@ -263,6 +287,8 @@ export function VideoCall({
         console.log('[PeerJS] Connected with ID:', id)
         setPeerId(id)
         peerRef.current = newPeer
+        // Reset reconnect attempts on successful connection
+        reconnectAttemptsRef.current = 0
       })
 
       // Handle incoming PeerJS calls centrally
@@ -291,11 +317,40 @@ export function VideoCall({
               initPeer()
             }
           }, 500)
+        } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
+          // Network or server errors - attempt reconnect
+          console.log('[PeerJS] Network/server error, attempting reconnect...')
+          toast.warning('Проблемы с сетью, переподключение...')
+          
+          if (reconnectAttemptsRef.current < maxReconnectAttempts && !destroyed) {
+            reconnectAttemptsRef.current++
+            setTimeout(() => {
+              if (!destroyed && peerRef.current) {
+                console.log(`[PeerJS] Reconnect attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts}`)
+                peerRef.current.reconnect()
+              }
+            }, 1000 * reconnectAttemptsRef.current) // Exponential backoff
+          } else {
+            toast.error('Не удалось восстановить соединение. Попробуйте перезагрузить страницу.')
+          }
         }
       })
 
       newPeer.on('disconnected', () => {
         console.log('[PeerJS] Disconnected')
+        
+        // Auto-reconnect on disconnect
+        if (!destroyed && reconnectAttemptsRef.current < maxReconnectAttempts) {
+          reconnectAttemptsRef.current++
+          console.log(`[PeerJS] Auto-reconnect attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts}`)
+          toast.info('Переподключение к серверу...')
+          
+          setTimeout(() => {
+            if (!destroyed && peerRef.current && !peerRef.current.destroyed) {
+              peerRef.current.reconnect()
+            }
+          }, 1000 * reconnectAttemptsRef.current)
+        }
       })
 
       newPeer.on('close', () => {
@@ -379,6 +434,72 @@ export function VideoCall({
       return cleanup
     }
   }, [status, currentCall, localStream, setupCallHandlers])
+
+  // Monitor connection quality via WebRTC stats
+  useEffect(() => {
+    if (status !== 'connected' || !currentCall) {
+      setConnectionQuality('unknown')
+      return
+    }
+
+    const checkConnectionQuality = async () => {
+      try {
+        // Access the underlying RTCPeerConnection
+        const peerConnection = (currentCall as MediaConnection & { peerConnection?: RTCPeerConnection }).peerConnection
+        
+        if (!peerConnection) {
+          return
+        }
+
+        const stats = await peerConnection.getStats()
+        let packetsLost = 0
+        let packetsReceived = 0
+        let roundTripTime = 0
+
+        stats.forEach((report) => {
+          if (report.type === 'inbound-rtp' && report.kind === 'video') {
+            packetsLost = report.packetsLost || 0
+            packetsReceived = report.packetsReceived || 0
+          }
+          if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+            roundTripTime = report.currentRoundTripTime || 0
+          }
+        })
+
+        // Calculate packet loss percentage
+        const totalPackets = packetsReceived + packetsLost
+        const lossPercentage = totalPackets > 0 ? (packetsLost / totalPackets) * 100 : 0
+        
+        // Determine quality based on RTT and packet loss
+        let quality: ConnectionQuality = 'good'
+        
+        if (roundTripTime > 0.3 || lossPercentage > 5) {
+          quality = 'poor'
+          // Show toast only on transition to poor
+          if (connectionQuality !== 'poor') {
+            toast.warning('Слабое соединение. Качество связи может быть низким.')
+          }
+        } else if (roundTripTime > 0.15 || lossPercentage > 2) {
+          quality = 'medium'
+        }
+
+        setConnectionQuality(quality)
+      } catch (err) {
+        console.warn('[VideoCall] Failed to get connection stats:', err)
+      }
+    }
+
+    // Check quality every 3 seconds
+    statsIntervalRef.current = setInterval(checkConnectionQuality, 3000)
+    checkConnectionQuality() // Initial check
+
+    return () => {
+      if (statsIntervalRef.current) {
+        clearInterval(statsIntervalRef.current)
+        statsIntervalRef.current = null
+      }
+    }
+  }, [status, currentCall, connectionQuality])
 
   // Answer incoming call - only signals via socket, actual PeerJS answer is in useEffect
   const handleAnswerCall = useCallback(async () => {
@@ -528,7 +649,37 @@ export function VideoCall({
 
           {/* Call info */}
           <div className="absolute top-4 left-4 bg-black/50 rounded-lg px-4 py-2">
-            <p className="text-white text-sm">{otherPartyName}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-white text-sm">{otherPartyName}</p>
+              {/* Connection quality indicator */}
+              <div 
+                className={cn(
+                  'flex items-center gap-1 px-2 py-0.5 rounded-full text-xs',
+                  connectionQuality === 'good' && 'bg-green-500/20 text-green-400',
+                  connectionQuality === 'medium' && 'bg-yellow-500/20 text-yellow-400',
+                  connectionQuality === 'poor' && 'bg-red-500/20 text-red-400',
+                  connectionQuality === 'unknown' && 'bg-gray-500/20 text-gray-400'
+                )}
+                title={
+                  connectionQuality === 'good' ? 'Отличное соединение' :
+                  connectionQuality === 'medium' ? 'Среднее соединение' :
+                  connectionQuality === 'poor' ? 'Слабое соединение' :
+                  'Проверка соединения...'
+                }
+              >
+                {connectionQuality === 'poor' ? (
+                  <WifiOff className="w-3 h-3" />
+                ) : (
+                  <Wifi className="w-3 h-3" />
+                )}
+                <span className="hidden sm:inline">
+                  {connectionQuality === 'good' && 'Отлично'}
+                  {connectionQuality === 'medium' && 'Средне'}
+                  {connectionQuality === 'poor' && 'Слабо'}
+                  {connectionQuality === 'unknown' && '...'}
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Close button */}
