@@ -274,15 +274,16 @@ export function VideoCall({
       const peerPathBase = (process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs')
         .replace(/\/+$/, '') // Убираем trailing slash
         .replace(/\/peerjs\/?$/, '') // Убираем /peerjs с конца
-      const isProduction = process.env.NODE_ENV === 'production'
+      // Secure = true только если хост не localhost и не 127.0.0.1
+      const isSecure = peerHost !== 'localhost' && peerHost !== '127.0.0.1'
       
-      console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPathBase, isProduction, stablePeerId })
+      console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPathBase, isSecure, stablePeerId })
       
       const newPeer = new Peer(stablePeerId, {
         host: peerHost,
         port: peerPort,
         path: peerPathBase,
-        secure: isProduction,
+        secure: isSecure,
         debug: 3, // Verbose logging to see WebSocket URL
       })
 
