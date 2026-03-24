@@ -26,7 +26,9 @@ export function VideoCall({
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
   const peerRef = useRef<Peer | null>(null)
   const callInitiatedRef = useRef(false)
-  const callAnsweredRef = useRef(false) // Track if we already answered to prevent double answer
+  // Ref, а не state, потому что изменение не требует ре-рендера,
+  // а нужно только для логического флага внутри эффектов
+  const callAnsweredRef = useRef(false)
   
   // Generate peerId once on mount and store in state
   const [stablePeerId] = useState(() => {
@@ -62,6 +64,9 @@ export function VideoCall({
     endCall: endCallSocket,
   } = useSocket()
 
+  // Ref для handleEndCall, чтобы setupCallHandlers не пересоздавался при каждом ререндере
+  const handleEndCallRef = useRef<() => void>(() => {})
+
   // End call handler
   const handleEndCall = useCallback(() => {
     console.log('[VideoCall] Ending call')
@@ -69,6 +74,9 @@ export function VideoCall({
     endCallSocket(appointmentId)
     endCallStore()
   }, [appointmentId, endCallSocket, endCallStore])
+
+  // Синхронизируем ref с актуальной функцией
+  handleEndCallRef.current = handleEndCall
 
   // Helper to get media stream with fallback
   const getMediaStream = useCallback(async (): Promise<MediaStream | null> => {
@@ -185,6 +193,8 @@ export function VideoCall({
   }, [currentSenderType, appointmentId, initiateCallSocket, setLocalStream, setStatus, getMediaStream, waitForPeerReady])
 
   // Setup call event handlers - returns cleanup function
+  // Используем handleEndCallRef.current вместо handleEndCall напрямую,
+  // чтобы избежать пересоздания setupCallHandlers при изменении зависимостей handleEndCall
   const setupCallHandlers = useCallback((call: MediaConnection): (() => void) => {
     const onStream = (remoteStream: MediaStream) => {
       console.log('[PeerJS] Received remote stream')
@@ -194,12 +204,12 @@ export function VideoCall({
 
     const onClose = () => {
       console.log('[PeerJS] Call closed')
-      handleEndCall()
+      handleEndCallRef.current()
     }
 
     const onError = (err: Error) => {
       console.error('[PeerJS] Call error:', err)
-      handleEndCall()
+      handleEndCallRef.current()
     }
 
     call.on('stream', onStream)
@@ -212,7 +222,7 @@ export function VideoCall({
       call.off('close', onClose)
       call.off('error', onError)
     }
-  }, [setRemoteStream, setStatus, handleEndCall])
+  }, [setRemoteStream, setStatus])
 
   // Initialize PeerJS - always connect so we can receive calls
   useEffect(() => {
@@ -339,12 +349,17 @@ export function VideoCall({
     if (status === 'calling' && remotePeerId && localStream && peerRef.current) {
       console.log('[PeerJS] Making call to:', remotePeerId)
       
-      const call = peerRef.current.call(remotePeerId, localStream)
-      setCurrentCall(call)
-      const cleanup = setupCallHandlers(call)
-      return cleanup
+      try {
+        const call = peerRef.current.call(remotePeerId, localStream)
+        setCurrentCall(call)
+        const cleanup = setupCallHandlers(call)
+        return cleanup
+      } catch (err) {
+        console.error('[PeerJS] Failed to initiate call:', err)
+        setStatus('ended')
+      }
     }
-  }, [remotePeerId, status, localStream, setCurrentCall, setupCallHandlers])
+  }, [remotePeerId, status, localStream, setCurrentCall, setupCallHandlers, setStatus])
 
   // Handle answering when currentCall is set (centralized approach)
   // Prevents double answer with callAnsweredRef
