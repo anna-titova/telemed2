@@ -281,6 +281,7 @@ export function VideoCall({
         port: peerPort,
         path: peerPath,
         secure: isProduction,
+        debug: 3, // Verbose logging to see WebSocket URL
       })
 
       newPeer.on('open', (id) => {
