@@ -2,8 +2,10 @@ import 'dotenv/config'
 import { PeerServer } from 'peer'
 
 const PEER_PORT = parseInt(process.env.PEER_PORT || '3002', 10)
-const PEER_PATH = process.env.PEER_PATH || '/peerjs'
+// Убираем trailing slash из пути
+const PEER_PATH = (process.env.PEER_PATH || '/peerjs').replace(/\/+$/, '')
 const NEXT_URL = process.env.SERVER_URL || 'http://localhost:3000'
+const ALLOWED_ORIGINS = process.env.SOCKET_ALLOWED_ORIGINS?.replace(/\/+$/, '') || 'http://localhost:3000'
 
 // Create PeerJS server for WebRTC signaling
 const peerServer = PeerServer({
@@ -11,10 +13,12 @@ const peerServer = PeerServer({
   path: PEER_PATH,
   // Allow all origins for development
   corsOptions: {
-    origin: [NEXT_URL, 'http://localhost:3000'],
+    origin: '*', // Allow all origins in dev
     credentials: true,
   },
 })
+
+console.log(`[PeerJS] CORS allowed origins: ${ALLOWED_ORIGINS}`)
 
 peerServer.on('connection', (client) => {
   console.log(`[PeerJS] Client connected: ${client.getId()}`)
