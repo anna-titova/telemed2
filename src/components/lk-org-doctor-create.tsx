@@ -616,7 +616,7 @@ export function LkOrgDoctorCreate({ orgId }: LkOrgDoctorCreateProps) {
                 ) : (
                   <>
                     <UserPlus className="w-4 h-4" />
-                    <span>Создать врача</span>
+                    <span>Добавить врача</span>
                   </>
                 )}
               </Button>
