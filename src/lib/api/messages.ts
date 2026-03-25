@@ -33,8 +33,23 @@ export interface ApiMessage {
 // Хелперы для работы с полиморфной связью
 // Обрабатывают оба случая: когда sender - объект и когда sender - просто ID
 export function getSenderType(message: ApiMessage): 'user' | 'doctor' | null {
+  // Debug: проверяем что приходит в sender
+  console.log('[v0] getSenderType:', {
+    messageId: message.id,
+    sender: message.sender,
+    senderType: typeof message.sender
+  })
+  
+  if (!message.sender) {
+    console.log('[v0] sender is null/undefined')
+    return null
+  }
   if (typeof message.sender === 'number') {
-    // При depth=0 sender - просто ID, не можем определить тип
+    console.log('[v0] sender is number')
+    return null
+  }
+  if (!message.sender.relationTo) {
+    console.log('[v0] sender has no relationTo')
     return null
   }
   return message.sender.relationTo === 'users' ? 'user' : 'doctor'
