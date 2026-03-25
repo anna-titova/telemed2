@@ -110,12 +110,9 @@ export function SocketProvider({ children, currentSenderType, currentSenderId }:
         : message.appointment
       
       // Check if this is a message from the other party (not from us)
-      // Используем хелперы для работы с полиморфной связью sender
       const messageSenderType = getSenderType(message)
       const messageSenderId = getSenderId(message)
-      // isOwnMessage только если тип не null и совпадает с нашим
-      const isOwnMessage = messageSenderType !== null && 
-                           messageSenderType === currentSenderTypeRef.current && 
+      const isOwnMessage = messageSenderType === currentSenderTypeRef.current && 
                            messageSenderId === currentSenderIdRef.current
       
       // Play sound and increment unread if:
