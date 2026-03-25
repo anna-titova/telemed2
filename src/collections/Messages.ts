@@ -1,11 +1,12 @@
-import type { CollectionConfig, PayloadRequest, Where } from 'payload'
+import type { CollectionConfig, PayloadRequest } from 'payload'
 import { getCallerFromRequest } from './helpers/auth'
+import { buildAppointmentAccessFilter } from '@/utils/buildAppointmentAccessFilter'
 
 export const Messages: CollectionConfig = {
   slug: 'messages',
   admin: {
     useAsTitle: 'text',
-    defaultColumns: ['appointment', 'senderType', 'text', 'createdAt'],
+    defaultColumns: ['appointment', 'sender', 'text', 'createdAt'],
     group: 'Чат',
   },
   access: {
@@ -14,33 +15,17 @@ export const Messages: CollectionConfig = {
       const callerAsUser = getCallerFromRequest(req, 'users')
       if (callerAsUser?.role === 'admin') return true
 
-      // Check both tokens and combine conditions with OR
+      // Check both tokens and build filter
       const callerAsDoctor = getCallerFromRequest(req, 'doctors')
       
-      const conditions: Where[] = []
+      const userId = callerAsUser?.collection === 'users' && callerAsUser.id 
+        ? Number(callerAsUser.id) 
+        : null
+      const doctorId = callerAsDoctor?.collection === 'doctors' && callerAsDoctor.id 
+        ? Number(callerAsDoctor.id) 
+        : null
 
-      // User reads messages from their appointments
-      if (callerAsUser?.collection === 'users' && callerAsUser.id) {
-        conditions.push({
-          'appointment.user': { equals: Number(callerAsUser.id) },
-        })
-      }
-
-      // Doctor reads messages from their appointments
-      if (callerAsDoctor?.collection === 'doctors' && callerAsDoctor.id) {
-        conditions.push({
-          'appointment.doctor': { equals: Number(callerAsDoctor.id) },
-        })
-      }
-
-      // Return combined OR query if we have conditions
-      if (conditions.length > 0) {
-        return conditions.length === 1 
-          ? conditions[0] 
-          : { or: conditions } as Where
-      }
-
-      return false
+      return buildAppointmentAccessFilter(userId, doctorId)
     },
     create: ({ req }) => {
       // Users and doctors can create messages
@@ -57,33 +42,17 @@ export const Messages: CollectionConfig = {
       const callerAsUser = getCallerFromRequest(req, 'users')
       if (callerAsUser?.role === 'admin') return true
 
-      // Check both tokens and combine conditions with OR
+      // Check both tokens and build filter
       const callerAsDoctor = getCallerFromRequest(req, 'doctors')
       
-      const conditions: Where[] = []
+      const userId = callerAsUser?.collection === 'users' && callerAsUser.id 
+        ? Number(callerAsUser.id) 
+        : null
+      const doctorId = callerAsDoctor?.collection === 'doctors' && callerAsDoctor.id 
+        ? Number(callerAsDoctor.id) 
+        : null
 
-      // Allow users to update messages from their appointments
-      if (callerAsUser?.collection === 'users' && callerAsUser.id) {
-        conditions.push({
-          'appointment.user': { equals: Number(callerAsUser.id) },
-        })
-      }
-
-      // Allow doctors to update messages from their appointments
-      if (callerAsDoctor?.collection === 'doctors' && callerAsDoctor.id) {
-        conditions.push({
-          'appointment.doctor': { equals: Number(callerAsDoctor.id) },
-        })
-      }
-
-      // Return combined OR query if we have conditions
-      if (conditions.length > 0) {
-        return conditions.length === 1 
-          ? conditions[0] 
-          : { or: conditions } as Where
-      }
-
-      return false
+      return buildAppointmentAccessFilter(userId, doctorId)
     },
     delete: ({ req }) => {
       const caller = getCallerFromRequest(req, 'users')
@@ -105,6 +74,41 @@ export const Messages: CollectionConfig = {
         return data
       },
     ],
+    beforeChange: [
+      ({ data, req }) => {
+        // Защита от подделки sender - проверяем что sender соответствует токену
+        if (!data?.sender) return data
+
+        const senderRelationTo = data.sender.relationTo
+        const senderValue = data.sender.value
+
+        if (senderRelationTo === 'users') {
+          // Проверяем токен пользователя
+          const callerAsUser = getCallerFromRequest(req, 'users')
+          
+          if (!callerAsUser?.id || Number(callerAsUser.id) !== Number(senderValue)) {
+            req.payload.logger.warn(
+              `[Messages] Попытка подделки sender: senderType=user, senderId=${senderValue}, ` +
+              `actualUserId=${callerAsUser?.id || 'none'}, IP=${req.headers?.get?.('x-forwarded-for') || 'unknown'}`
+            )
+            throw new Error('Forbidden: sender не соответствует авторизованному пользователю')
+          }
+        } else if (senderRelationTo === 'doctors') {
+          // Проверяем токен врача
+          const callerAsDoctor = getCallerFromRequest(req, 'doctors')
+          
+          if (!callerAsDoctor?.id || Number(callerAsDoctor.id) !== Number(senderValue)) {
+            req.payload.logger.warn(
+              `[Messages] Попытка подделки sender: senderType=doctor, senderId=${senderValue}, ` +
+              `actualDoctorId=${callerAsDoctor?.id || 'none'}, IP=${req.headers?.get?.('x-forwarded-for') || 'unknown'}`
+            )
+            throw new Error('Forbidden: sender не соответствует авторизованному врачу')
+          }
+        }
+
+        return data
+      },
+    ],
   },
   fields: [
     {
@@ -116,21 +120,15 @@ export const Messages: CollectionConfig = {
       index: true,
     },
     {
-      name: 'senderType',
-      type: 'select',
+      name: 'sender',
+      type: 'relationship',
+      relationTo: ['users', 'doctors'],
       required: true,
-      label: 'Тип отправителя',
-      options: [
-        { label: 'Пациент', value: 'user' },
-        { label: 'Врач', value: 'doctor' },
-      ],
-    },
-    {
-      name: 'senderId',
-      type: 'number',
-      required: true,
-      label: 'ID отправителя',
+      label: 'Отправитель',
       index: true,
+      admin: {
+        description: 'Полиморфная связь: может быть пользователем или врачом',
+      },
     },
     {
       name: 'text',
