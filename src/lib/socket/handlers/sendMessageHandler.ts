@@ -144,11 +144,14 @@ export function createSendMessageHandler(io: SocketIOServer, payload: Payload, s
         const roomName = `appointment:${appointmentId}`
 
         // Вызываем у всех в этой комнате это событие
-        // Отправляем полиморфную связь sender
+        // Формируем sender вручную, т.к. payload.create может вернуть просто ID
         io.to(roomName).emit('new-message', {
           id: message.id,
           appointment: appointmentId,
-          sender: message.sender,
+          sender: {
+            relationTo: senderRelationTo,
+            value: senderId,
+          },
           text: message.text || null,
           attachment: attachmentData,
           read: message.read,

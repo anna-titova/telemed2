@@ -30,11 +30,21 @@ export interface ApiMessage {
 }
 
 // Хелперы для работы с полиморфной связью
-export function getSenderType(message: ApiMessage): 'user' | 'doctor' {
+export function getSenderType(message: ApiMessage): 'user' | 'doctor' | null {
+  // Защита от старых сообщений без sender или с неполными данными
+  if (!message.sender || !message.sender.relationTo) {
+    console.warn('[v0] Message has invalid sender:', message.id, message.sender)
+    return null
+  }
   return message.sender.relationTo === 'users' ? 'user' : 'doctor'
 }
 
-export function getSenderId(message: ApiMessage): number {
+export function getSenderId(message: ApiMessage): number | null {
+  // Защита от старых сообщений без sender
+  if (!message.sender || message.sender.value === undefined) {
+    console.warn('[v0] Message has invalid sender value:', message.id, message.sender)
+    return null
+  }
   return typeof message.sender.value === 'object' 
     ? message.sender.value.id 
     : message.sender.value
