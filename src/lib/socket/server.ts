@@ -37,34 +37,49 @@ export function initializeSocketServer(io: SocketIOServer, payload: Payload) {
   // Проверка пользователя
   io.use(createAuthMiddleware())
 
+  // Хэндлеры чата
+  const joinRoomHandler = createJoinRoomHandler(payload) // Хэндлер входа в комнату
+  const leaveRoomHandler = createLeaveRoomHandler() // Хэдлер выхода из комнаты
+  const sendMessageHandler = createSendMessageHandler(io, payload) // Хэндлер  сообщения 
+  const markReadHandler = createMarkReadHandler(io, payload) // Хэндлер прочитки
+  const typingHandler = createTypingHandler() // Хэндлер печатания
+  const stopTypingHandler = createStopTypingHandler() // Остановился печать
+
+  // Хэндлеры звонка
+  const callHandler = createCallHandler(io)
+  const callAnswerHandler = createCallAnswerHandler(io)
+  const callRejectHandler = createCallRejectHandler(io)
+  const callEndHandler = createCallEndHandler(io)
+  const disconnectHandler = createDisconnectHandler()
+
   io.on('connection', (socket: Socket) => {
     const authSocket = socket as AuthenticatedSocket
     console.log(`[Socket] Client connected: ${socket.id}, type: ${authSocket.data.senderType}, id: ${authSocket.data.senderId}`)
 
     // Когда чувак входит в чат (именно в какую-то конкретную консультацию)
-    socket.on('join-room', (data: JoinRoomPayload) => createJoinRoomHandler(payload)(authSocket, data))
+    socket.on('join-room', (data: JoinRoomPayload) => joinRoomHandler(authSocket, data))
 
     // Теперь leave-room, чтобы выйти из комнатки
-    socket.on('leave-room', (data: JoinRoomPayload) => createLeaveRoomHandler()(authSocket, data))
+    socket.on('leave-room', (data: JoinRoomPayload) => leaveRoomHandler(authSocket, data))
 
     // Событие на отсылку сообщений
-    socket.on('send-message', createSendMessageHandler(io, payload, authSocket))
+    socket.on('send-message', (data: SendMessagePayload) => sendMessageHandler(authSocket, data))
 
     // Событие прочитки сообщений
-    socket.on('mark-read', (data: MarkReadPayload) => createMarkReadHandler(io, payload)(authSocket, data))
+    socket.on('mark-read', (data: MarkReadPayload) => markReadHandler(authSocket, data))
 
     // Typing indicators
-    socket.on('typing', (data: JoinRoomPayload) => createTypingHandler()(authSocket, data))
-    socket.on('stop-typing', (data: JoinRoomPayload) => createStopTypingHandler()(authSocket, data))
+    socket.on('typing', (data: JoinRoomPayload) => typingHandler(authSocket, data))
+    socket.on('stop-typing', (data: JoinRoomPayload) => stopTypingHandler(authSocket, data))
 
     // Video call signaling
-    socket.on('call-initiate', (data: CallSignalPayload) => createCallHandler(io)(authSocket, data))
-    socket.on('call-answer', (data: CallAnswerPayload) => createCallAnswerHandler(io)(authSocket, data))
-    socket.on('call-reject', (data: CallRejectPayload) => createCallRejectHandler(io)(authSocket, data))
-    socket.on('call-end', (data: CallEndPayload) => createCallEndHandler(io)(authSocket, data))
+    socket.on('call-initiate', (data: CallSignalPayload) => callHandler(authSocket, data))
+    socket.on('call-answer', (data: CallAnswerPayload) => callAnswerHandler(authSocket, data))
+    socket.on('call-reject', (data: CallRejectPayload) => callRejectHandler(authSocket, data))
+    socket.on('call-end', (data: CallEndPayload) => callEndHandler(authSocket, data))
 
     // Disconnect handler
-    socket.on('disconnect', () => createDisconnectHandler()(authSocket))
+    socket.on('disconnect', () => disconnectHandler(authSocket))
   })
 
   console.log('[Socket] Socket.IO server initialized')

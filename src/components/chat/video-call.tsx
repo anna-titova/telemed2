@@ -272,15 +272,22 @@ export function VideoCall({
       const peerPort = parseInt(process.env.NEXT_PUBLIC_PEER_PORT || '3002', 10)
       // Убираем trailing slash из пути, т.к. PeerJS сам добавляет его
       const peerPath = (process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs').replace(/\/+$/, '')
-      const isProduction = process.env.NODE_ENV === 'production'
+      const isLocalhost = peerHost === 'localhost' || 
+                    peerHost === '127.0.0.1' || 
+                    peerHost === '::1'
+
+      const isSecure = !isLocalhost && (
+        process.env.NODE_ENV === 'production' || 
+        process.env.NEXT_PUBLIC_PEER_SECURE === 'true'
+      )
       
-      console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, isProduction, stablePeerId })
+      console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, stablePeerId })
       
       const newPeer = new Peer(stablePeerId, {
         host: peerHost,
         port: peerPort,
         path: peerPath,
-        secure: isProduction,
+        secure: isSecure, 
       })
 
       newPeer.on('open', (id) => {

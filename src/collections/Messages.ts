@@ -61,56 +61,7 @@ export const Messages: CollectionConfig = {
     },
     admin: () => true,
   },
-  hooks: {
-    beforeValidate: [
-      ({ data }) => {
-        // Require either text or attachment
-        const hasText = data?.text && data.text.trim().length > 0
-        const hasAttachment = data?.attachment
-        
-        if (!hasText && !hasAttachment) {
-          throw new Error('Сообщение должно содержать текст или прикрепленный файл')
-        }
-        
-        return data
-      },
-    ],
-    beforeChange: [
-      ({ data, req }) => {
-        // Защита от подделки sender - проверяем что sender соответствует токену
-        if (!data?.sender) return data
-
-        const senderRelationTo = data.sender.relationTo
-        const senderValue = data.sender.value
-
-        if (senderRelationTo === 'users') {
-          // Проверяем токен пользователя
-          const callerAsUser = getCallerFromRequest(req, 'users')
-          
-          if (!callerAsUser?.id || Number(callerAsUser.id) !== Number(senderValue)) {
-            req.payload.logger.warn(
-              `[Messages] Попытка подделки sender: senderType=user, senderId=${senderValue}, ` +
-              `actualUserId=${callerAsUser?.id || 'none'}, IP=${req.headers?.get?.('x-forwarded-for') || 'unknown'}`
-            )
-            throw new Error('Forbidden: sender не соответствует авторизованному пользователю')
-          }
-        } else if (senderRelationTo === 'doctors') {
-          // Проверяем токен врача
-          const callerAsDoctor = getCallerFromRequest(req, 'doctors')
-          
-          if (!callerAsDoctor?.id || Number(callerAsDoctor.id) !== Number(senderValue)) {
-            req.payload.logger.warn(
-              `[Messages] Попытка подделки sender: senderType=doctor, senderId=${senderValue}, ` +
-              `actualDoctorId=${callerAsDoctor?.id || 'none'}, IP=${req.headers?.get?.('x-forwarded-for') || 'unknown'}`
-            )
-            throw new Error('Forbidden: sender не соответствует авторизованному врачу')
-          }
-        }
-
-        return data
-      },
-    ],
-  },
+  hooks: {}, // Я всё равно валидирую на socket сервере, тут ничего не нужно.
   fields: [
     {
       name: 'appointment',

@@ -49,6 +49,7 @@ async function main() {
 
   // Initialize Socket.IO with in-memory adapter
   const io = new SocketIOServer(httpServer, {
+    path : process.env.SOCKET_PATH,
     cors: {
       origin: ALL_ORIGINS,
       methods: ['GET', 'POST'],

@@ -1,4 +1,4 @@
-import type { Server as SocketIOServer, Socket } from 'socket.io'
+import type { Server as SocketIOServer } from 'socket.io'
 import type { Payload } from 'payload'
 import type { AuthenticatedSocket, SendMessagePayload } from '../types'
 import isRateLimited from '../utils/isRateLimited'
@@ -7,13 +7,12 @@ import validateMessageText from '../utils/validateMessageText'
 import isValidSenderType from '../utils/isValidSenderType'
 import verifyAppointmentAccess from '../utils/verifyAppointmentAccess'
 
-export function createSendMessageHandler(io: SocketIOServer, payload: Payload, socket: Socket) {
-  const authSocket = socket as AuthenticatedSocket
-  return async (data: SendMessagePayload) => {
+export function createSendMessageHandler(io: SocketIOServer, payload: Payload) {
+  return async (authSocket: AuthenticatedSocket, data: SendMessagePayload) => {
 
       // Самое главное - rate limiting!
-      if (isRateLimited(socket.id)) {
-        socket.emit('error', { message: 'Слишком много запросов' })
+      if (isRateLimited(authSocket.id)) {
+        authSocket.emit('error', { message: 'Слишком много запросов' })
         return
       }
 
@@ -21,7 +20,7 @@ export function createSendMessageHandler(io: SocketIOServer, payload: Payload, s
 
       // Опять дефолтная проверка
       if (!isValidAppointmentId(appointmentId)) {
-        socket.emit('error', { message: 'Некорректный ID консультации' })
+        authSocket.emit('error', { message: 'Некорректный ID консультации' })
         return
       }
 
@@ -30,19 +29,19 @@ export function createSendMessageHandler(io: SocketIOServer, payload: Payload, s
       
       // Нужен хотя бы текст или attachment
       if (!validatedText && !attachmentId) {
-        socket.emit('error', { message: 'Сообщение не может быть пустым' })
+        authSocket.emit('error', { message: 'Сообщение не может быть пустым' })
         return
       }
       
       // Validate attachmentId if provided
       if (attachmentId !== undefined && (typeof attachmentId !== 'number' || attachmentId <= 0)) {
-        socket.emit('error', { message: 'Некорректный ID файла' })
+        authSocket.emit('error', { message: 'Некорректный ID файла' })
         return
       }
 
       // Проверяем чтобы senderType относился к тому, к кому нужно
       if (!isValidSenderType(preferredSenderType)) {
-        socket.emit('error', { message: 'Некорректный тип отправителя' })
+        authSocket.emit('error', { message: 'Некорректный тип отправителя' })
         return
       }
 
@@ -56,8 +55,8 @@ export function createSendMessageHandler(io: SocketIOServer, payload: Payload, s
 
       // Отказываем в доступе в случае неудачи
       if (!accessResult.hasAccess) {
-        payload.logger.warn(`⚠️ Denied access: socket=${socket.id}, appointment=${appointmentId}`)
-        socket.emit('error', { message: 'Нет доступа к этой консультации' })
+        payload.logger.warn(`⚠️ Denied access: socket=${authSocket.id}, appointment=${appointmentId}`)
+        authSocket.emit('error', { message: 'Нет доступа к этой консультации' })
         return
       }
 
@@ -161,7 +160,7 @@ export function createSendMessageHandler(io: SocketIOServer, payload: Payload, s
         console.log(`[Socket] Message sent in room ${roomName} by ${senderType}:${senderId}`)
       } catch (err) {
         console.error('[Socket] Failed to save message:', err)
-        socket.emit('error', { message: 'Ошибка при отправке сообщения' })
+        authSocket.emit('error', { message: 'Ошибка при отправке сообщения' })
       }
   }
 }

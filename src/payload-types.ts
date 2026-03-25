@@ -373,8 +373,18 @@ export interface Appointment {
 export interface Message {
   id: number;
   appointment: number | Appointment;
-  senderType: 'user' | 'doctor';
-  senderId: number;
+  /**
+   * Полиморфная связь: может быть пользователем или врачом
+   */
+  sender:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'doctors';
+        value: number | Doctor;
+      };
   text?: string | null;
   attachment?: (number | null) | Media;
   read?: boolean | null;
@@ -651,8 +661,7 @@ export interface AppointmentsSelect<T extends boolean = true> {
  */
 export interface MessagesSelect<T extends boolean = true> {
   appointment?: T;
-  senderType?: T;
-  senderId?: T;
+  sender?: T;
   text?: T;
   attachment?: T;
   read?: T;

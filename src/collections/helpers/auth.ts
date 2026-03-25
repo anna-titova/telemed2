@@ -23,6 +23,7 @@ export interface DecodedCaller {
  * Extract cookie header string from PayloadRequest regardless of the header format.
  */
 function getCookieHeader(req: PayloadRequest): string {
+  console.log(req.headers);
   try {
     if (typeof req.headers?.get === 'function') {
       return req.headers.get('cookie') || ''
@@ -77,6 +78,7 @@ export function getCallerFromRequest(
 
   // Fallback: decode JWT directly from cookies.
   const cookieHeader = getCookieHeader(req);
+  console.log("cookieHeader:"+ cookieHeader);
   if (!cookieHeader) return {}
 
   if (callerType) {
