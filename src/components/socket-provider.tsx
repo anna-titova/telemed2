@@ -112,7 +112,9 @@ export function SocketProvider({ children, currentSenderType, currentSenderId }:
       // Check if this is a message from the other party (not from us)
       const messageSenderType = getSenderType(message)
       const messageSenderId = getSenderId(message)
-      const isOwnMessage = messageSenderType === currentSenderTypeRef.current && 
+      // isOwnMessage только если можем определить тип и он совпадает
+      const isOwnMessage = messageSenderType !== null && 
+                           messageSenderType === currentSenderTypeRef.current && 
                            messageSenderId === currentSenderIdRef.current
       
       // Play sound and increment unread if:

@@ -276,13 +276,18 @@ export function ChatWindow({
             </p>
           </div>
         ) : (
-          appointmentMessages.map((message) => (
-            <MessageBubble
-              key={message.id}
-              message={message}
-              isOwn={getSenderType(message) === currentSenderType && getSenderId(message) === currentSenderId}
-            />
-          ))
+          appointmentMessages.map((message) => {
+            const senderType = getSenderType(message)
+            const senderId = getSenderId(message)
+            const isOwn = senderType === currentSenderType && senderId === currentSenderId
+            return (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                isOwn={isOwn}
+              />
+            )
+          })
         )}
         
         {/* Typing indicator */}

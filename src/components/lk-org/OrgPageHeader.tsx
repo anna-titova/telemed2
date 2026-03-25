@@ -56,7 +56,7 @@ export const OrgPageHeader = memo(function OrgPageHeader({ userName }: OrgPageHe
         <Button asChild className="gap-2">
           <Link href="/lk-org/doctor-create">
             <UserPlus className="w-4 h-4" />
-            Создать врача
+            Добавить врача
           </Link>
         </Button>
       </div>

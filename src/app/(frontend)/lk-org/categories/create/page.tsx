@@ -5,8 +5,8 @@ import { getSessionFromCookie } from "@/lib/auth/getSessionFromCookie"
 import { redirect } from "next/navigation"
 
 export const metadata = {
-  title: "Создать специальность | smartcardio",
-  description: "Создание новой специальности для врачей",
+  title: "Добавить специальность | smartcardio",
+  description: "Добавление новой специальности для врачей",
 }
 
 export default async function LkOrgCategoryCreatePage() {

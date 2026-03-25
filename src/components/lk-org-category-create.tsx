@@ -210,7 +210,7 @@ export function LkOrgCategoryCreate() {
               <Plus className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-foreground">Создать специальность</h1>
+              <h1 className="text-lg font-semibold text-foreground">Добавить специальность</h1>
               <p className="text-sm text-muted-foreground">Добавьте новую специальность врачей</p>
             </div>
           </div>
@@ -444,7 +444,7 @@ export function LkOrgCategoryCreate() {
                     <span>{uploadingImage ? "Загрузка файла..." : "Создание..."}</span>
                   </>
                 ) : (
-                  "Создать специальность"
+                  "Добавить специальность"
                 )}
               </Button>
             </div>

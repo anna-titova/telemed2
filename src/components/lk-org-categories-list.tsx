@@ -11,6 +11,7 @@ import {
   ArrowLeft,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { CategoryIcon } from "@/lib/utils/categoryIcon"
 
 export function LkOrgCategoriesList() {
   const { categories, loading, fetched, fetchCategories } = useCategoriesStore()
@@ -45,7 +46,7 @@ export function LkOrgCategoriesList() {
           <Button asChild className="gap-2">
             <Link href="/lk-org/categories/create">
               <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Создать специальность</span>
+              <span className="hidden sm:inline">Добавить специальность</span>
             </Link>
           </Button>
         </div>
@@ -74,7 +75,7 @@ export function LkOrgCategoriesList() {
             <Button asChild className="gap-2">
               <Link href="/lk-org/categories/create">
                 <Plus className="w-4 h-4" />
-                Создать специальность
+                Добавить специальность
               </Link>
             </Button>
           </div>
@@ -89,7 +90,7 @@ export function LkOrgCategoriesList() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                        <Stethoscope className="w-5 h-5 text-primary" />
+                        <CategoryIcon category={category} className="w-5 h-5" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <h3 className="text-base font-semibold text-foreground">

@@ -246,7 +246,7 @@ export function LkOrgDoctorCreate({ orgId }: LkOrgDoctorCreateProps) {
             </div>
             <div>
               <h1 className="text-lg font-semibold text-foreground">
-                Создать врача
+                Добавить врача
               </h1>
               <p className="text-sm text-muted-foreground">
                 Заполните данные для регистрации нового врача

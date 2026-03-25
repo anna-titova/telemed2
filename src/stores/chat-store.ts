@@ -147,7 +147,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // Mark all messages from the specified sender type as read
       // Используем хелпер getSenderType для работы с полиморфной связью
       const updatedMessages = currentMessages.map((msg) => {
-        if (getSenderType(msg) === senderType && !msg.read) {
+        const msgSenderType = getSenderType(msg)
+        if (msgSenderType === senderType && !msg.read) {
           return { ...msg, read: true }
         }
         return msg

@@ -186,7 +186,7 @@ export function ChatSidebar({
                     'text-xs truncate mt-1',
                     unreadCount > 0 ? 'text-foreground font-medium' : 'text-muted-foreground'
                   )}>
-                    {getSenderType(lastMessage) === currentSenderType && 'Вы: '}
+                    {lastMessage.sender && getSenderType(lastMessage) === currentSenderType && 'Вы: '}
                     {lastMessage.text}
                   </p>
                 )}
