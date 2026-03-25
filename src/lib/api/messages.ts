@@ -12,6 +12,7 @@ export interface ApiMessageAttachment {
 }
 
 // Полиморфная связь sender
+// При depth=0 возвращается просто ID, при depth>0 - объект с relationTo и value
 export interface ApiMessageSender {
   relationTo: 'users' | 'doctors'
   value: number | { id: number }
@@ -59,7 +60,7 @@ export class MessagesApi {
     // С полиморфной связью: sender.relationTo указывает на коллекцию
     const otherRelationTo = senderType === 'user' ? 'doctors' : 'users'
     const data = await apiFetch<PayloadListResponse<ApiMessage>>(
-      `/api/messages?where[appointment][equals]=${appointmentId}&where[sender.relationTo][equals]=${otherRelationTo}&where[read][equals]=false&limit=0`,
+      `/api/messages?where[appointment][equals]=${appointmentId}&where[sender.relationTo][equals]=${otherRelationTo}&where[read][equals]=false&limit=0&depth=1`,
       { credentials: 'include' }
     )
     return data.totalDocs
@@ -70,7 +71,7 @@ export class MessagesApi {
    */
   static async getLastMessage(appointmentId: number): Promise<ApiMessage | null> {
     const data = await apiFetch<PayloadListResponse<ApiMessage>>(
-      `/api/messages?where[appointment][equals]=${appointmentId}&sort=-createdAt&limit=1&depth=0`,
+      `/api/messages?where[appointment][equals]=${appointmentId}&sort=-createdAt&limit=1&depth=1`,
       { credentials: 'include' }
     )
     return data.docs[0] || null
