@@ -84,7 +84,8 @@
   "pnpm": {
     "overrides": {
       "@esbuild-kit/core-utils": "^3.3.2",
-      "@esbuild-kit/esm-loader": "^2.6.5"
+      "@esbuild-kit/esm-loader": "^2.6.5",
+      "undici": "^6.21.0"
     },
     "onlyBuiltDependencies": [
       "sharp",
