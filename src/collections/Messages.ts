@@ -4,6 +4,7 @@ import { buildAppointmentAccessFilter } from '@/utils/buildAppointmentAccessFilt
 
 export const Messages: CollectionConfig = {
   slug: 'messages',
+  defaultSort: '-createdAt',
   admin: {
     useAsTitle: 'text',
     defaultColumns: ['appointment', 'sender', 'text', 'createdAt'],

@@ -9,6 +9,7 @@ import { useSocket } from '@/components/socket-provider'
 import { useChatStore } from '@/stores/chat-store'
 import type { ApiAppointment } from '@/lib/api/types'
 import type { ApiMessageAttachment } from '@/lib/api/messages'
+import { getSenderType, getSenderId } from '@/lib/api/messages'
 import { cn } from '@/lib/utils'
 import { getBaseUrl } from '@/lib/api/fetch'
 import { VideoCall } from './video-call'
@@ -279,7 +280,7 @@ export function ChatWindow({
             <MessageBubble
               key={message.id}
               message={message}
-              isOwn={message.senderType === currentSenderType && message.senderId === currentSenderId}
+              isOwn={getSenderType(message) === currentSenderType && getSenderId(message) === currentSenderId}
             />
           ))
         )}

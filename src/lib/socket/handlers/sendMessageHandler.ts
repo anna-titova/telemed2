@@ -85,18 +85,20 @@ export function createSendMessageHandler(io: SocketIOServer, payload: Payload, s
       }
 
       try {
-        // Build message data
+        // Build message data with polymorphic sender
+        const senderRelationTo = senderType === 'user' ? 'users' : 'doctors'
         const messageData: {
           appointment: number
-          senderType: 'user' | 'doctor'
-          senderId: number
+          sender: { relationTo: 'users' | 'doctors'; value: number }
           text?: string
           attachment?: number
           read: boolean
         } = {
           appointment: appointmentId,
-          senderType: senderType,
-          senderId: senderId,
+          sender: {
+            relationTo: senderRelationTo,
+            value: senderId,
+          },
           read: false,
         }
         
@@ -142,11 +144,11 @@ export function createSendMessageHandler(io: SocketIOServer, payload: Payload, s
         const roomName = `appointment:${appointmentId}`
 
         // Вызываем у всех в этой комнате это событие
+        // Отправляем полиморфную связь sender
         io.to(roomName).emit('new-message', {
           id: message.id,
           appointment: appointmentId,
-          senderType: message.senderType,
-          senderId: message.senderId,
+          sender: message.sender,
           text: message.text || null,
           attachment: attachmentData,
           read: message.read,

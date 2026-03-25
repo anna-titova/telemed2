@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { MessageSquare, User as UserIcon } from 'lucide-react'
 import type { ApiAppointment } from '@/lib/api/types'
 import { useChatStore } from '@/stores/chat-store'
-import { MessagesApi, type ApiMessage } from '@/lib/api/messages'
+import { MessagesApi, type ApiMessage, getSenderType } from '@/lib/api/messages'
 import { cn } from '@/lib/utils'
 import { formatDateShort } from '@/lib/utils/date'
 
@@ -186,7 +186,7 @@ export function ChatSidebar({
                     'text-xs truncate mt-1',
                     unreadCount > 0 ? 'text-foreground font-medium' : 'text-muted-foreground'
                   )}>
-                    {lastMessage.senderType === currentSenderType ? 'Вы: ' : ''}
+                    {getSenderType(lastMessage) === currentSenderType ? 'Вы: ' : ''}
                     {lastMessage.text}
                   </p>
                 )}
