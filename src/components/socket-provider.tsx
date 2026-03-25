@@ -113,7 +113,9 @@ export function SocketProvider({ children, currentSenderType, currentSenderId }:
       // Используем хелперы для работы с полиморфной связью sender
       const messageSenderType = getSenderType(message)
       const messageSenderId = getSenderId(message)
-      const isOwnMessage = messageSenderType === currentSenderTypeRef.current && 
+      // isOwnMessage только если тип не null и совпадает с нашим
+      const isOwnMessage = messageSenderType !== null && 
+                           messageSenderType === currentSenderTypeRef.current && 
                            messageSenderId === currentSenderIdRef.current
       
       // Play sound and increment unread if:

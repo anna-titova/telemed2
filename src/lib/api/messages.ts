@@ -12,6 +12,7 @@ export interface ApiMessageAttachment {
 }
 
 // Полиморфная связь sender
+// При depth=0 возвращается просто ID, при depth>0 - объект с relationTo и value
 export interface ApiMessageSender {
   relationTo: 'users' | 'doctors'
   value: number | { id: number }
@@ -20,7 +21,8 @@ export interface ApiMessageSender {
 export interface ApiMessage {
   id: number
   appointment: number | { id: number }
-  sender: ApiMessageSender
+  // sender может быть полиморфным объектом или просто ID (при depth=0)
+  sender: ApiMessageSender | number
   text?: string
   attachment?: ApiMessageAttachment | number
   read: boolean
@@ -29,11 +31,19 @@ export interface ApiMessage {
 }
 
 // Хелперы для работы с полиморфной связью
-export function getSenderType(message: ApiMessage): 'user' | 'doctor' {
+// Обрабатывают оба случая: когда sender - объект и когда sender - просто ID
+export function getSenderType(message: ApiMessage): 'user' | 'doctor' | null {
+  if (typeof message.sender === 'number') {
+    // При depth=0 sender - просто ID, не можем определить тип
+    return null
+  }
   return message.sender.relationTo === 'users' ? 'user' : 'doctor'
 }
 
 export function getSenderId(message: ApiMessage): number {
+  if (typeof message.sender === 'number') {
+    return message.sender
+  }
   return typeof message.sender.value === 'object' 
     ? message.sender.value.id 
     : message.sender.value
@@ -70,7 +80,7 @@ export class MessagesApi {
    */
   static async getLastMessage(appointmentId: number): Promise<ApiMessage | null> {
     const data = await apiFetch<PayloadListResponse<ApiMessage>>(
-      `/api/messages?where[appointment][equals]=${appointmentId}&sort=-createdAt&limit=1&depth=0`,
+      `/api/messages?where[appointment][equals]=${appointmentId}&sort=-createdAt&limit=1&depth=1`,
       { credentials: 'include' }
     )
     return data.docs[0] || null
