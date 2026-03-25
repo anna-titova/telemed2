@@ -5,6 +5,7 @@ import { io, type Socket } from 'socket.io-client'
 import { useChatStore } from '@/stores/chat-store'
 import { useCallStore } from '@/stores/call-store'
 import type { ApiMessage } from '@/lib/api/messages'
+import { getSenderType, getSenderId } from '@/lib/api/messages'
 
 interface SocketContextValue {
   socket: Socket | null
@@ -109,8 +110,11 @@ export function SocketProvider({ children, currentSenderType, currentSenderId }:
         : message.appointment
       
       // Check if this is a message from the other party (not from us)
-      const isOwnMessage = message.senderType === currentSenderTypeRef.current && 
-                           message.senderId === currentSenderIdRef.current
+      // Используем хелперы для работы с полиморфной связью sender
+      const messageSenderType = getSenderType(message)
+      const messageSenderId = getSenderId(message)
+      const isOwnMessage = messageSenderType === currentSenderTypeRef.current && 
+                           messageSenderId === currentSenderIdRef.current
       
       // Play sound and increment unread if:
       // 1. Not our own message AND

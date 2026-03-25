@@ -11,16 +11,32 @@ export interface ApiMessageAttachment {
   height?: number
 }
 
+// Полиморфная связь sender
+export interface ApiMessageSender {
+  relationTo: 'users' | 'doctors'
+  value: number | { id: number }
+}
+
 export interface ApiMessage {
   id: number
   appointment: number | { id: number }
-  senderType: 'user' | 'doctor'
-  senderId: number
+  sender: ApiMessageSender
   text?: string
   attachment?: ApiMessageAttachment | number
   read: boolean
   createdAt: string
   updatedAt: string
+}
+
+// Хелперы для работы с полиморфной связью
+export function getSenderType(message: ApiMessage): 'user' | 'doctor' {
+  return message.sender.relationTo === 'users' ? 'user' : 'doctor'
+}
+
+export function getSenderId(message: ApiMessage): number {
+  return typeof message.sender.value === 'object' 
+    ? message.sender.value.id 
+    : message.sender.value
 }
 
 export class MessagesApi {
@@ -40,9 +56,10 @@ export class MessagesApi {
    */
   static async getUnreadCount(appointmentId: number, senderType: 'user' | 'doctor'): Promise<number> {
     // Get messages NOT from the current sender type that are unread
-    const otherSenderType = senderType === 'user' ? 'doctor' : 'user'
+    // С полиморфной связью: sender.relationTo указывает на коллекцию
+    const otherRelationTo = senderType === 'user' ? 'doctors' : 'users'
     const data = await apiFetch<PayloadListResponse<ApiMessage>>(
-      `/api/messages?where[appointment][equals]=${appointmentId}&where[senderType][equals]=${otherSenderType}&where[read][equals]=false&limit=0`,
+      `/api/messages?where[appointment][equals]=${appointmentId}&where[sender.relationTo][equals]=${otherRelationTo}&where[read][equals]=false&limit=0`,
       { credentials: 'include' }
     )
     return data.totalDocs

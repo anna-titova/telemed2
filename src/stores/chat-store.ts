@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { MessagesApi, type ApiMessage } from '@/lib/api/messages'
+import { MessagesApi, type ApiMessage, getSenderType } from '@/lib/api/messages'
 
 interface ChatState {
   // Active chat state
@@ -14,7 +14,7 @@ interface ChatState {
   // Loading state per appointment
   loadingMessages: Record<number, boolean>
   
-  // Typing indicator state
+  // Typing indicator state (senderType для совместимости с socket events)
   typingUsers: Record<number, { senderType: 'user' | 'doctor'; senderId: number } | null>
 
   // Actions
@@ -145,8 +145,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const currentMessages = state.messages[appointmentId] || []
       
       // Mark all messages from the specified sender type as read
+      // Используем хелпер getSenderType для работы с полиморфной связью
       const updatedMessages = currentMessages.map((msg) => {
-        if (msg.senderType === senderType && !msg.read) {
+        if (getSenderType(msg) === senderType && !msg.read) {
           return { ...msg, read: true }
         }
         return msg

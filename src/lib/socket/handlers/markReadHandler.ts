@@ -57,13 +57,14 @@ export function createMarkReadHandler(io: SocketIOServer, payload: Payload) {
 
     try {
       // Mark all unread messages from the OTHER party as read
-      const otherSenderType = actualSenderType === 'user' ? 'doctor' : 'user'
+      // С полиморфной связью sender.relationTo указывает на коллекцию
+      const otherRelationTo = actualSenderType === 'user' ? 'doctors' : 'users'
 
       await payload.update({
         collection: 'messages',
         where: {
           appointment: { equals: appointmentId },
-          senderType: { equals: otherSenderType },
+          'sender.relationTo': { equals: otherRelationTo },
           read: { equals: false },
         },
         data: { read: true },
