@@ -5,8 +5,8 @@ import { LkOrgDoctorCreate } from "@/components/lk-org-doctor-create"
 import { getSessionFromCookie } from "@/lib/auth/getSessionFromCookie"
 
 export const metadata = {
-  title: "Создание врача | smartcardio",
-  description: "Создание нового врача в кабинете организации на платформе smartcardio Телемедицина",
+  title: "Добавить врача | smartcardio",
+  description: "Добавление нового врача в кабинете организации на платформе smartcardio Телемедицина",
 }
 
 export default async function DoctorCreatePage() {

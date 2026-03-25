@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ArrowRight } from "lucide-react";
 import { ApiCategory, getErrorMessage } from "../lib/api/index";
 import { fetchCategoriesLocal } from "../lib/api/categories.server";
+import { CategoryIcon } from "@/lib/utils/categoryIcon";
 
 export async function CategoriesSection() {
   let categories: ApiCategory[] = [];
@@ -44,17 +45,22 @@ export async function CategoriesSection() {
             {categories.map((category) => (
               <Link key={category.id} href={`/category/${category.slug}`}>
                 <Card className="group h-full hover:shadow-lg transition-all duration-300 hover:border-primary/50 cursor-pointer">
-                  <CardContent className="px-5 py-0">
-                    <div className="flex items-center justify-between">
-                      <div>
+                  <CardContent className="px-5 py-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
+                        <CategoryIcon category={category} className="w-6 h-6" />
+                      </div>
+                      <div className="flex-1 min-w-0">
                         <h3 className="text-lg font-semibold text-foreground mb-1 group-hover:text-primary transition-colors">
                           {category.name}
                         </h3>
-                        <p className="text-sm text-muted-foreground mb-2">
-                          {category.description}
-                        </p>
+                        {category.description && (
+                          <p className="text-sm text-muted-foreground line-clamp-1">
+                            {category.description}
+                          </p>
+                        )}
                       </div>
-                      <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all flex-shrink-0" />
+                      <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0" />
                     </div>
                   </CardContent>
                 </Card>
