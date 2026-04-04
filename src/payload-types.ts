@@ -362,7 +362,7 @@ export interface Appointment {
    */
   time: string;
   price?: number | null;
-  status: 'confirmed' | 'completed' | 'cancelled';
+  status: 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
   updatedAt: string;
   createdAt: string;
 }

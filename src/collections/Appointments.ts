@@ -203,8 +203,17 @@ export const Appointments: CollectionConfig = {
       return caller?.collection === 'users' && !!caller.id
     },
     update: ({ req }) => {
-      const caller = getCallerFromRequest(req, 'users')
-      return caller?.role === 'admin'
+      // Admin can update any appointment
+      const userCaller = getCallerFromRequest(req, 'users')
+      if (userCaller?.role === 'admin') return true
+      
+      // Doctor can update their own appointments (e.g., change status)
+      const doctorCaller = getCallerFromRequest(req, 'doctors')
+      if (doctorCaller?.collection === 'doctors' && doctorCaller.id) {
+        return { doctor: { equals: Number(doctorCaller.id) } }
+      }
+      
+      return false
     },
     delete: ({ req }) => {
       const caller = getCallerFromRequest(req, 'users')
@@ -280,6 +289,7 @@ export const Appointments: CollectionConfig = {
       label: 'Статус',
       options: [
         { label: 'Подтверждена', value: 'confirmed' },
+        { label: 'В процессе', value: 'in_progress' },
         { label: 'Завершена', value: 'completed' },
         { label: 'Отменена', value: 'cancelled' },
       ],
