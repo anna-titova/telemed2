@@ -323,17 +323,12 @@ export function VideoCall({
   // Wrap peer ready check in a Promise
   const waitForPeerReady = useCallback((): Promise<boolean> => {
     return new Promise((resolve) => {
-      console.log('[v0] waitForPeerReady called, peerRef.current:', !!peerRef.current, 'open:', peerRef.current?.open, 'destroyed:', peerRef.current?.destroyed)
-      
       if (peerRef.current?.open) {
         resolve(true)
         return
       }
       
-      let attempts = 0
       const checkInterval = setInterval(() => {
-        attempts++
-        console.log('[v0] Checking peer ready, attempt:', attempts, 'open:', peerRef.current?.open)
         if (peerRef.current?.open) {
           clearInterval(checkInterval)
           resolve(true)
@@ -343,7 +338,6 @@ export function VideoCall({
       // Timeout after 3 seconds
       setTimeout(() => {
         clearInterval(checkInterval)
-        console.log('[v0] waitForPeerReady timeout, final state - open:', peerRef.current?.open)
         resolve(peerRef.current?.open ?? false)
       }, 3000)
     })
@@ -566,72 +560,39 @@ export function VideoCall({
   // Set local video stream
   useEffect(() => {
     const videoElement = localVideoRef.current
-    console.log('[v0] Local video effect triggered', {
-      hasVideoElement: !!videoElement,
-      hasLocalStream: !!localStream,
-      isVideoEnabled,
-      currentStatus: status
-    })
     
     if (videoElement && localStream) {
-      // Set srcObject
       videoElement.srcObject = localStream
-      console.log('[v0] Set srcObject on local video')
       
-      // Check video tracks
       const videoTracks = localStream.getVideoTracks()
-      const audioTracks = localStream.getAudioTracks()
-      console.log('[v0] Stream tracks:', {
-        videoTracks: videoTracks.length,
-        audioTracks: audioTracks.length,
-        videoEnabled: videoTracks[0]?.enabled,
-        videoReadyState: videoTracks[0]?.readyState
-      })
       
-      // If we have video tracks, try to play
       if (videoTracks.length > 0 && videoTracks[0].enabled) {
-        // Use loadedmetadata event to know when video is ready
         const handleLoadedMetadata = () => {
-          console.log('[v0] Video loadedmetadata event fired')
           videoElement.play().then(() => {
-            console.log('[v0] Local video play() succeeded')
             setIsLocalVideoPlaying(true)
-          }).catch((err) => {
-            console.warn('[v0] Local video play() failed:', err)
-            // Still mark as playing if autoplay is working
+          }).catch(() => {
             if (!videoElement.paused) {
               setIsLocalVideoPlaying(true)
             }
           })
         }
         
-        // Check if already has metadata
         if (videoElement.readyState >= 1) {
-          console.log('[v0] Video already has metadata, playing...')
           handleLoadedMetadata()
         } else {
-          console.log('[v0] Waiting for loadedmetadata...')
           videoElement.addEventListener('loadedmetadata', handleLoadedMetadata, { once: true })
         }
         
-        // Also listen for canplay as backup
         const handleCanPlay = () => {
-          console.log('[v0] Video canplay event fired')
           if (!videoElement.paused) {
             setIsLocalVideoPlaying(true)
           }
         }
         videoElement.addEventListener('canplay', handleCanPlay, { once: true })
         
-        // Fallback: check after a delay if video is playing
+        // Fallback: check after a delay
         const fallbackTimeout = setTimeout(() => {
-          console.log('[v0] Fallback check:', {
-            paused: videoElement.paused,
-            readyState: videoElement.readyState,
-            currentTime: videoElement.currentTime
-          })
           if (!videoElement.paused || videoElement.readyState >= 2) {
-            console.log('[v0] Fallback: marking video as playing')
             setIsLocalVideoPlaying(true)
           }
         }, 500)
@@ -640,15 +601,11 @@ export function VideoCall({
           clearTimeout(fallbackTimeout)
         }
       } else if (videoTracks.length === 0) {
-        // Audio-only call
-        console.log('[v0] No video tracks - audio only call')
         setIsLocalVideoPlaying(true)
       }
     }
     
-    // Reset playing state when stream is removed
     if (!localStream) {
-      console.log('[v0] No localStream, resetting isLocalVideoPlaying')
       setIsLocalVideoPlaying(false)
     }
   }, [localStream, isVideoEnabled, status])
@@ -707,6 +664,74 @@ export function VideoCall({
       return cleanup
     }
   }, [status, currentCall, localStream, setupCallHandlers])
+
+  // Reconnect local stream when tab becomes visible again (e.g., after navigating away)
+  useEffect(() => {
+    if (status !== 'connected') return
+    
+    const handleVisibilityChange = async () => {
+      if (document.visibilityState === 'visible' && status === 'connected') {
+        console.log('[VideoCall] Tab became visible, checking local stream...')
+        
+        // Check if local stream is still active
+        const currentStream = localStream
+        if (currentStream) {
+          const videoTracks = currentStream.getVideoTracks()
+          const allTracksActive = videoTracks.every(track => track.readyState === 'live' && track.enabled)
+          
+          if (!allTracksActive) {
+            console.log('[VideoCall] Local stream tracks inactive, attempting to reconnect...')
+            toast.info('Переподключение камеры...')
+            
+            try {
+              // Get new stream
+              const newStream = await getMediaStream()
+              if (newStream) {
+                // Stop old tracks
+                currentStream.getTracks().forEach(track => track.stop())
+                
+                // Set new stream
+                setLocalStream(newStream)
+                
+                // Replace tracks in peer connection if available
+                if (currentCall) {
+                  const peerConnection = (currentCall as MediaConnection & { peerConnection?: RTCPeerConnection }).peerConnection
+                  if (peerConnection) {
+                    const senders = peerConnection.getSenders()
+                    for (const sender of senders) {
+                      if (sender.track?.kind === 'video') {
+                        const newVideoTrack = newStream.getVideoTracks()[0]
+                        if (newVideoTrack) {
+                          await sender.replaceTrack(newVideoTrack)
+                          console.log('[VideoCall] Replaced video track')
+                        }
+                      } else if (sender.track?.kind === 'audio') {
+                        const newAudioTrack = newStream.getAudioTracks()[0]
+                        if (newAudioTrack) {
+                          await sender.replaceTrack(newAudioTrack)
+                          console.log('[VideoCall] Replaced audio track')
+                        }
+                      }
+                    }
+                  }
+                }
+                
+                toast.success('Камера переподключена')
+              }
+            } catch (error) {
+              console.error('[VideoCall] Failed to reconnect stream:', error)
+              toast.error('Не удалось переподключить камеру')
+            }
+          }
+        }
+      }
+    }
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [status, localStream, currentCall, getMediaStream, setLocalStream])
 
   // Monitor connection quality via WebRTC stats
   useEffect(() => {
@@ -922,16 +947,8 @@ export function VideoCall({
             autoPlay
             playsInline
             muted
-            onPlay={() => {
-              console.log('[v0] Local video onPlay event')
-              setIsLocalVideoPlaying(true)
-            }}
-            onPause={() => {
-              console.log('[v0] Local video onPause event')
-              setIsLocalVideoPlaying(false)
-            }}
-            onLoadedData={() => console.log('[v0] Local video onLoadedData event')}
-            onError={(e) => console.error('[v0] Local video error:', e)}
+            onPlay={() => setIsLocalVideoPlaying(true)}
+            onPause={() => setIsLocalVideoPlaying(false)}
             className={cn(
               'w-full h-full object-cover',
               // Mirror local video for natural self-view
