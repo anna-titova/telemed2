@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2 } from 'lucide-react'
+import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2, Upload, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MessageBubble } from './message-bubble'
@@ -55,6 +55,10 @@ export function ChatWindow({
   const [showCompleteDialog, setShowCompleteDialog] = useState(false)
   const [isCompleting, setIsCompleting] = useState(false)
   const [localStatus, setLocalStatus] = useState(appointment.status)
+  // Video saving state
+  const [isSavingVideo, setIsSavingVideo] = useState(false)
+  const [videoSaveProgress, setVideoSaveProgress] = useState(0)
+  const [videoSaveStatus, setVideoSaveStatus] = useState<'uploading' | 'processing' | 'saving' | 'done' | 'error' | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -273,26 +277,58 @@ export function ChatWindow({
   const handleConsultationComplete = useCallback(async (recordingBlob: Blob | null) => {
     // First, upload the recording if we have one
     if (recordingBlob && recordingBlob.size > 0) {
+      setIsSavingVideo(true)
+      setVideoSaveProgress(0)
+      setVideoSaveStatus('uploading')
+      
       try {
-        toast.loading('Сохранение записи консультации...')
-        
-        // Upload video to media
+        // Upload video to media with progress tracking
         const formData = new FormData()
         formData.append('file', recordingBlob, `consultation-${appointment.id}-${Date.now()}.webm`)
         formData.append('alt', `Запись консультации #${appointment.id}`)
         
-        const uploadResponse = await fetch(`${getBaseUrl()}/api/media`, {
-          method: 'POST',
-          credentials: 'include',
-          body: formData,
+        // Use XMLHttpRequest for progress tracking
+        const uploadPromise = new Promise<{ ok: boolean; data?: { doc?: { id: number } } }>((resolve) => {
+          const xhr = new XMLHttpRequest()
+          
+          xhr.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable) {
+              const percent = Math.round((e.loaded / e.total) * 100)
+              setVideoSaveProgress(percent)
+            }
+          })
+          
+          xhr.addEventListener('load', () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const data = JSON.parse(xhr.responseText)
+                resolve({ ok: true, data })
+              } catch {
+                resolve({ ok: false })
+              }
+            } else {
+              resolve({ ok: false })
+            }
+          })
+          
+          xhr.addEventListener('error', () => {
+            resolve({ ok: false })
+          })
+          
+          xhr.open('POST', `${getBaseUrl()}/api/media`)
+          xhr.withCredentials = true
+          xhr.send(formData)
         })
         
-        if (uploadResponse.ok) {
-          const mediaData = await uploadResponse.json()
-          const mediaId = mediaData.doc?.id
+        const uploadResult = await uploadPromise
+        
+        if (uploadResult.ok) {
+          setVideoSaveStatus('processing')
+          const mediaId = uploadResult.data?.doc?.id
           
           // Update appointment with recording
           if (mediaId) {
+            setVideoSaveStatus('saving')
             await fetch(`${getBaseUrl()}/api/appointments/${appointment.id}`, {
               method: 'PATCH',
               credentials: 'include',
@@ -301,16 +337,22 @@ export function ChatWindow({
             })
           }
           
-          toast.dismiss()
+          setVideoSaveStatus('done')
           toast.success('Запись консультации сохранена')
         } else {
-          toast.dismiss()
+          setVideoSaveStatus('error')
           toast.error('Не удалось сохранить запись')
         }
       } catch (error) {
         console.error('[ChatWindow] Failed to upload recording:', error)
-        toast.dismiss()
+        setVideoSaveStatus('error')
         toast.error('Ошибка при сохранении записи')
+      } finally {
+        // Keep sidebar visible for a moment after completion
+        setTimeout(() => {
+          setIsSavingVideo(false)
+          setVideoSaveStatus(null)
+        }, 2000)
       }
     }
     
@@ -345,72 +387,168 @@ export function ChatWindow({
         onConsultationComplete={handleConsultationComplete}
       />
       
-      {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-card">
-        {onBack && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="shrink-0 md:hidden"
-            onClick={onBack}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-        )}
-        <div className="flex-1 min-w-0">
-          <h2 className="font-semibold text-foreground truncate">{otherPartyName}</h2>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {appointment.specialty && <span>{appointment.specialty} •</span>}
-            <span>{appointment.date}, {appointment.time}</span>
-            {isCompleted && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                <CheckCircle2 className="w-3 h-3" />
-                Завершена
-              </span>
+      {/* Video Saving Sidebar */}
+      {isSavingVideo && (
+        <div className="fixed right-4 top-1/2 -translate-y-1/2 z-50 w-72 bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
+          <div className="p-4 border-b border-border bg-muted/50">
+            <div className="flex items-center gap-3">
+              <div className={cn(
+                'w-10 h-10 rounded-full flex items-center justify-center',
+                videoSaveStatus === 'done' ? 'bg-green-100' : 
+                videoSaveStatus === 'error' ? 'bg-red-100' : 'bg-primary/10'
+              )}>
+                {videoSaveStatus === 'done' ? (
+                  <CheckCircle2 className="w-5 h-5 text-green-600" />
+                ) : videoSaveStatus === 'error' ? (
+                  <AlertCircle className="w-5 h-5 text-red-600" />
+                ) : (
+                  <Upload className="w-5 h-5 text-primary" />
+                )}
+              </div>
+              <div>
+                <h3 className="font-semibold text-sm text-foreground">
+                  {videoSaveStatus === 'done' ? 'Готово!' : 
+                   videoSaveStatus === 'error' ? 'Ошибка' : 
+                   'Сохранение записи'}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {videoSaveStatus === 'uploading' && 'Загрузка видео...'}
+                  {videoSaveStatus === 'processing' && 'Обработка...'}
+                  {videoSaveStatus === 'saving' && 'Сохранение в базу...'}
+                  {videoSaveStatus === 'done' && 'Запись сохранена'}
+                  {videoSaveStatus === 'error' && 'Не удалось сохранить'}
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="p-4">
+            {/* Progress bar */}
+            {videoSaveStatus === 'uploading' && (
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Прогресс загрузки</span>
+                  <span className="font-mono">{videoSaveProgress}%</span>
+                </div>
+                <div className="h-2 bg-muted rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-primary rounded-full transition-all duration-300 ease-out"
+                    style={{ width: `${videoSaveProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            
+            {/* Processing/Saving indicator */}
+            {(videoSaveStatus === 'processing' || videoSaveStatus === 'saving') && (
+              <div className="flex items-center justify-center py-2">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </div>
+            )}
+            
+            {/* Done state */}
+            {videoSaveStatus === 'done' && (
+              <p className="text-sm text-center text-green-600">
+                Видео консультации успешно сохранено
+              </p>
+            )}
+            
+            {/* Error state */}
+            {videoSaveStatus === 'error' && (
+              <p className="text-sm text-center text-red-600">
+                Попробуйте сохранить запись позже
+              </p>
             )}
           </div>
         </div>
-        
-        {/* Countdown timer */}
+      )}
+      
+      {/* Header */}
+      <div className="flex flex-col border-b border-border bg-card">
+        {/* Countdown banner - prominent */}
         {countdownParts && !isCompleted && (
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-green-50 border border-green-200">
-            <Clock className="w-3.5 h-3.5 text-green-600" />
-            <span className="text-xs font-semibold text-green-700 font-mono tabular-nums">
-              {formatCountdown(countdownParts)}
-            </span>
+          <div className="px-5 py-4 bg-green-50 border-b border-green-200">
+            <div className="flex items-center gap-2 mb-1">
+              {appointment.specialty && (
+                <span className="text-sm font-medium text-green-800">{appointment.specialty}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
+              </span>
+              <span className="text-base font-semibold text-green-800">
+                Консультация начнется через{' '}
+                <span className="font-bold font-mono tabular-nums">{formatCountdown(countdownParts)}</span>
+              </span>
+            </div>
           </div>
         )}
         
-        {/* Complete button for doctor */}
-        {currentSenderType === 'doctor' && !isCompleted && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0 text-xs gap-1.5"
-            onClick={() => setShowCompleteDialog(true)}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Завершить</span>
-          </Button>
+        {/* Completed banner */}
+        {isCompleted && (
+          <div className="px-5 py-4 bg-muted border-b border-border">
+            {appointment.specialty && (
+              <span className="text-sm font-medium text-muted-foreground block mb-1">{appointment.specialty}</span>
+            )}
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-muted-foreground" />
+              <span className="text-base font-semibold text-muted-foreground">Консультация завершена</span>
+            </div>
+          </div>
         )}
         
-        {/* Video call button - only for doctor */}
-        {currentSenderType === 'doctor' && !isCompleted && (
-          <Button
-            variant="default"
-            size="sm"
-            className="shrink-0 gap-1.5"
-            onClick={handleStartCall}
-            disabled={!isConnected || callStatus !== 'idle'}
-          >
-            <Video className="w-4 h-4" />
-            <span className="hidden sm:inline">Начать консультацию</span>
-          </Button>
-        )}
-        <div className={cn(
-          'w-2 h-2 rounded-full shrink-0',
-          isConnected ? 'bg-green-500' : 'bg-muted-foreground'
-        )} />
+        {/* Main header row */}
+        <div className="flex items-center gap-3 px-4 py-3">
+          {onBack && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0 md:hidden"
+              onClick={onBack}
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+          )}
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-foreground truncate">{otherPartyName}</h2>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>{appointment.date}, {appointment.time}</span>
+            </div>
+          </div>
+          
+          {/* Complete button for doctor */}
+          {currentSenderType === 'doctor' && !isCompleted && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 text-xs gap-1.5"
+              onClick={() => setShowCompleteDialog(true)}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Завершить</span>
+            </Button>
+          )}
+          
+          {/* Video call button - only for doctor */}
+          {currentSenderType === 'doctor' && !isCompleted && (
+            <Button
+              variant="default"
+              size="sm"
+              className="shrink-0 gap-1.5"
+              onClick={handleStartCall}
+              disabled={!isConnected || callStatus !== 'idle'}
+            >
+              <Video className="w-4 h-4" />
+              <span className="hidden sm:inline">Начать консультацию</span>
+            </Button>
+          )}
+          <div className={cn(
+            'w-2 h-2 rounded-full shrink-0',
+            isConnected ? 'bg-green-500' : 'bg-muted-foreground'
+          )} />
+        </div>
       </div>
       
       {/* Complete confirmation dialog */}

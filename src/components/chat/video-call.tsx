@@ -350,7 +350,7 @@ export function VideoCall({
       }
       
       // Get caller name
-      const callerDisplayName = currentSenderType === 'doctor' ? 'Врач' : 'Пациент'
+      const callerDisplayName = currentSenderType === 'doctor' ? '��рач' : 'Пациент'
       
       // Signal the call via socket - the other party will receive 'incoming-call'
       console.log('[VideoCall] Signaling call with peerId:', currentPeerId)
@@ -808,11 +808,14 @@ export function VideoCall({
             muted
             className={cn(
               'w-full h-full object-cover',
+              // Mirror local video for natural self-view
+              'scale-x-[-1]',
               !isVideoEnabled && 'hidden'
             )}
           />
-          {!isVideoEnabled && (
-            <div className="w-full h-full bg-muted flex items-center justify-center">
+          {/* Show placeholder when video is disabled OR when no local stream */}
+          {(!isVideoEnabled || !localStream) && (
+            <div className="absolute inset-0 bg-muted flex items-center justify-center">
               <VideoOff className="w-8 h-8 text-muted-foreground" />
             </div>
           )}
