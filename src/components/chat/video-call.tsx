@@ -625,9 +625,9 @@ export function VideoCall({
   // Connected - full video call UI
   if (status === 'connected') {
     return (
-      <div className="fixed inset-0 z-50 bg-black flex flex-col">
+      <div className="fixed inset-0 z-50 bg-black overflow-hidden">
         {/* Remote video (full screen) */}
-        <div className="flex-1 relative">
+        <div className="absolute inset-0">
           <video
             ref={remoteVideoRef}
             autoPlay
@@ -635,79 +635,93 @@ export function VideoCall({
             className="w-full h-full object-cover"
           />
           
-          {/* Local video (picture-in-picture) */}
-          <div className="absolute bottom-4 right-4 w-32 h-24 md:w-48 md:h-36 rounded-lg overflow-hidden border-2 border-white/20 shadow-lg">
-            <video
-              ref={localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className={cn(
-                'w-full h-full object-cover',
-                !isVideoEnabled && 'hidden'
-              )}
-            />
-            {!isVideoEnabled && (
-              <div className="w-full h-full bg-muted flex items-center justify-center">
-                <VideoOff className="w-8 h-8 text-muted-foreground" />
-              </div>
-            )}
-          </div>
-
-          {/* Call info */}
-          <div className="absolute top-4 left-4 bg-black/50 rounded-lg px-4 py-2">
-            <div className="flex items-center gap-2">
-              <p className="text-white text-sm">{otherPartyName}</p>
-              {/* Connection quality indicator */}
-              <div 
-                className={cn(
-                  'flex items-center gap-1 px-2 py-0.5 rounded-full text-xs',
-                  connectionQuality === 'good' && 'bg-green-500/20 text-green-400',
-                  connectionQuality === 'medium' && 'bg-yellow-500/20 text-yellow-400',
-                  connectionQuality === 'poor' && 'bg-red-500/20 text-red-400',
-                  connectionQuality === 'unknown' && 'bg-gray-500/20 text-gray-400'
-                )}
-                title={
-                  connectionQuality === 'good' ? 'Отличное соединение' :
-                  connectionQuality === 'medium' ? 'Среднее соединение' :
-                  connectionQuality === 'poor' ? 'Слабое соединение' :
-                  'Проверка соединения...'
-                }
-              >
-                {connectionQuality === 'poor' ? (
-                  <WifiOff className="w-3 h-3" />
-                ) : (
-                  <Wifi className="w-3 h-3" />
-                )}
-                <span className="hidden sm:inline">
-                  {connectionQuality === 'good' && 'Отлично'}
-                  {connectionQuality === 'medium' && 'Средне'}
-                  {connectionQuality === 'poor' && 'Слабо'}
-                  {connectionQuality === 'unknown' && '...'}
-                </span>
+          {/* Fallback when no remote video */}
+          {!remoteStream && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black">
+              <div className="text-center">
+                <div className="w-24 h-24 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4">
+                  <Phone className="w-12 h-12 text-white/60" />
+                </div>
+                <p className="text-white/80">{otherPartyName}</p>
+                <p className="text-white/50 text-sm mt-1">Ожидание видео...</p>
               </div>
             </div>
-          </div>
-
-          {/* Close button */}
-          <Button
-            onClick={handleEndCall}
-            variant="ghost"
-            size="icon"
-            className="absolute top-4 right-4 text-white hover:bg-white/20"
-          >
-            <X className="w-6 h-6" />
-          </Button>
+          )}
+        </div>
+        
+        {/* Local video (picture-in-picture) */}
+        <div className="absolute bottom-24 md:bottom-28 right-4 w-28 h-36 sm:w-32 sm:h-40 md:w-40 md:h-52 rounded-lg overflow-hidden border-2 border-white/20 shadow-lg bg-black z-10">
+          <video
+            ref={localVideoRef}
+            autoPlay
+            playsInline
+            muted
+            className={cn(
+              'w-full h-full object-cover',
+              !isVideoEnabled && 'hidden'
+            )}
+          />
+          {!isVideoEnabled && (
+            <div className="w-full h-full bg-muted flex items-center justify-center">
+              <VideoOff className="w-8 h-8 text-muted-foreground" />
+            </div>
+          )}
         </div>
 
-        {/* Controls */}
-        <div className="bg-black/80 p-6">
-          <div className="flex justify-center gap-4">
+        {/* Call info - top left */}
+        <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2 z-10">
+          <div className="flex items-center gap-2">
+            <p className="text-white text-sm font-medium">{otherPartyName}</p>
+            {/* Connection quality indicator */}
+            <div 
+              className={cn(
+                'flex items-center gap-1 px-2 py-0.5 rounded-full text-xs',
+                connectionQuality === 'good' && 'bg-green-500/20 text-green-400',
+                connectionQuality === 'medium' && 'bg-yellow-500/20 text-yellow-400',
+                connectionQuality === 'poor' && 'bg-red-500/20 text-red-400',
+                connectionQuality === 'unknown' && 'bg-gray-500/20 text-gray-400'
+              )}
+              title={
+                connectionQuality === 'good' ? 'Отличное соединение' :
+                connectionQuality === 'medium' ? 'Среднее соединение' :
+                connectionQuality === 'poor' ? 'Слабое соединение' :
+                'Проверка соединения...'
+              }
+            >
+              {connectionQuality === 'poor' ? (
+                <WifiOff className="w-3 h-3" />
+              ) : (
+                <Wifi className="w-3 h-3" />
+              )}
+              <span className="hidden sm:inline">
+                {connectionQuality === 'good' && 'Отлично'}
+                {connectionQuality === 'medium' && 'Средне'}
+                {connectionQuality === 'poor' && 'Слабо'}
+                {connectionQuality === 'unknown' && '...'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Close button - top right */}
+        <Button
+          onClick={handleEndCall}
+          variant="ghost"
+          size="icon"
+          className="absolute top-4 right-4 text-white hover:bg-white/20 z-10"
+        >
+          <X className="w-6 h-6" />
+        </Button>
+
+        {/* Controls - fixed at bottom */}
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent pt-12 pb-6 px-4 z-10">
+          <div className="flex justify-center items-center gap-4">
             <Button
               onClick={() => toggleAudio()}
               variant={isAudioEnabled ? 'secondary' : 'destructive'}
               size="lg"
-              className="rounded-full w-14 h-14"
+              className="rounded-full w-14 h-14 shrink-0"
+              title={isAudioEnabled ? 'Выключить микрофон' : 'Включить микрофон'}
             >
               {isAudioEnabled ? <Mic className="w-6 h-6" /> : <MicOff className="w-6 h-6" />}
             </Button>
@@ -716,7 +730,8 @@ export function VideoCall({
               onClick={() => toggleVideo()}
               variant={isVideoEnabled ? 'secondary' : 'destructive'}
               size="lg"
-              className="rounded-full w-14 h-14"
+              className="rounded-full w-14 h-14 shrink-0"
+              title={isVideoEnabled ? 'Выключить камеру' : 'Включить камеру'}
             >
               {isVideoEnabled ? <Video className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
             </Button>
@@ -725,7 +740,8 @@ export function VideoCall({
               onClick={handleEndCall}
               variant="destructive"
               size="lg"
-              className="rounded-full w-14 h-14"
+              className="rounded-full w-14 h-14 shrink-0"
+              title="Завершить звонок"
             >
               <PhoneOff className="w-6 h-6" />
             </Button>
