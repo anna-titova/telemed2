@@ -16,6 +16,7 @@ import { VideoCall } from './video-call'
 import { useCallStore } from '@/stores/call-store'
 import { getCountdownParts, formatCountdown } from '@/lib/utils/date'
 import { AppointmentsApi } from '@/lib/api/appointments'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -268,6 +269,70 @@ export function ChatWindow({
     setCallStatus('calling')
   }
 
+  // Handle consultation complete from VideoCall (with recording)
+  const handleConsultationComplete = useCallback(async (recordingBlob: Blob | null) => {
+    // First, upload the recording if we have one
+    if (recordingBlob && recordingBlob.size > 0) {
+      try {
+        toast.loading('Сохранение записи консультации...')
+        
+        // Upload video to media
+        const formData = new FormData()
+        formData.append('file', recordingBlob, `consultation-${appointment.id}-${Date.now()}.webm`)
+        formData.append('alt', `Запись консультации #${appointment.id}`)
+        
+        const uploadResponse = await fetch(`${getBaseUrl()}/api/media`, {
+          method: 'POST',
+          credentials: 'include',
+          body: formData,
+        })
+        
+        if (uploadResponse.ok) {
+          const mediaData = await uploadResponse.json()
+          const mediaId = mediaData.doc?.id
+          
+          // Update appointment with recording
+          if (mediaId) {
+            await fetch(`${getBaseUrl()}/api/appointments/${appointment.id}`, {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ recording: mediaId }),
+            })
+          }
+          
+          toast.dismiss()
+          toast.success('Запись консультации сохранена')
+        } else {
+          toast.dismiss()
+          toast.error('Не удалось сохранить запись')
+        }
+      } catch (error) {
+        console.error('[ChatWindow] Failed to upload recording:', error)
+        toast.dismiss()
+        toast.error('Ошибка при сохранении записи')
+      }
+    }
+    
+    // Complete the appointment
+    try {
+      await AppointmentsApi.complete(appointment.id)
+      setLocalStatus('completed')
+      onAppointmentCompleted?.(appointment.id)
+      toast.success('Консультация завершена')
+    } catch (error) {
+      console.error('[ChatWindow] Failed to complete appointment:', error)
+      toast.error('Не удалось завершить консультацию')
+    }
+  }, [appointment.id, onAppointmentCompleted])
+
+  // Get slot duration from doctor data
+  const getDurationMinutes = (): number => {
+    const doctor = typeof appointment.doctor === 'object' ? appointment.doctor : null
+    const slotDuration = doctor?.slotDuration
+    return slotDuration ? parseInt(slotDuration, 10) : 30
+  }
+
   return (
     <div className="flex flex-col h-full bg-background">
       {/* Video Call Overlay */}
@@ -276,6 +341,8 @@ export function ChatWindow({
         currentSenderType={currentSenderType}
         currentSenderId={currentSenderId}
         otherPartyName={otherPartyName}
+        durationMinutes={getDurationMinutes()}
+        onConsultationComplete={handleConsultationComplete}
       />
       
       {/* Header */}
@@ -327,16 +394,19 @@ export function ChatWindow({
           </Button>
         )}
         
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0"
-          onClick={handleStartCall}
-          disabled={!isConnected || callStatus !== 'idle' || isCompleted}
-          title="Начать видеозвонок"
-        >
-          <Video className="w-5 h-5" />
-        </Button>
+        {/* Video call button - only for doctor */}
+        {currentSenderType === 'doctor' && !isCompleted && (
+          <Button
+            variant="default"
+            size="sm"
+            className="shrink-0 gap-1.5"
+            onClick={handleStartCall}
+            disabled={!isConnected || callStatus !== 'idle'}
+          >
+            <Video className="w-4 h-4" />
+            <span className="hidden sm:inline">Начать консультацию</span>
+          </Button>
+        )}
         <div className={cn(
           'w-2 h-2 rounded-full shrink-0',
           isConnected ? 'bg-green-500' : 'bg-muted-foreground'
@@ -412,6 +482,23 @@ export function ChatWindow({
               <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
             </div>
             <span>{otherPartyName} печатает...</span>
+          </div>
+        )}
+        
+        {/* Recording display */}
+        {appointment.recording && typeof appointment.recording === 'object' && appointment.recording.url && (
+          <div className="my-4 p-4 rounded-xl border border-border bg-card">
+            <div className="flex items-center gap-2 mb-3 text-sm font-medium text-foreground">
+              <Video className="w-4 h-4 text-primary" />
+              <span>Запись консультации</span>
+            </div>
+            <video
+              src={appointment.recording.url}
+              controls
+              className="w-full max-h-80 rounded-lg bg-black"
+            >
+              Ваш браузер не поддерживает воспроизведение видео
+            </video>
           </div>
         )}
         
