@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useCallback, useState } from 'react'
-import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, X, Wifi, WifiOff } from 'lucide-react'
+import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, X, Wifi, WifiOff, Pause, Play, CheckCircle2, Clock, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCallStore } from '@/stores/call-store'
 import { useSocket } from '@/components/socket-provider'
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import type Peer from 'peerjs'
 import type { MediaConnection } from 'peerjs'
+import { getBaseUrl } from '@/lib/api/fetch'
 
 type ConnectionQuality = 'good' | 'medium' | 'poor' | 'unknown'
 
@@ -17,6 +18,10 @@ interface VideoCallProps {
   currentSenderType: 'user' | 'doctor'
   currentSenderId: number
   otherPartyName: string
+  /** Consultation duration in minutes (from doctor's slotDuration) */
+  durationMinutes?: number
+  /** Callback when doctor ends consultation with recording */
+  onConsultationComplete?: (recordingBlob: Blob | null) => void
 }
 
 export function VideoCall({
@@ -24,6 +29,8 @@ export function VideoCall({
   currentSenderType,
   currentSenderId,
   otherPartyName,
+  durationMinutes = 30,
+  onConsultationComplete,
 }: VideoCallProps) {
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
@@ -38,6 +45,17 @@ export function VideoCall({
   
   // Connection quality state
   const [connectionQuality, setConnectionQuality] = useState<ConnectionQuality>('unknown')
+  
+  // Countdown timer state (in seconds)
+  const [remainingSeconds, setRemainingSeconds] = useState(durationMinutes * 60)
+  const [isTimerPaused, setIsTimerPaused] = useState(false)
+  const timerIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  
+  // Recording state
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const recordedChunksRef = useRef<Blob[]>([])
+  const [isEndingConsultation, setIsEndingConsultation] = useState(false)
+  const combinedStreamRef = useRef<MediaStream | null>(null)
   
   // Generate peerId once on mount and store in state
   const [stablePeerId] = useState(() => {
@@ -86,6 +104,138 @@ export function VideoCall({
 
   // Синхронизируем ref с актуальной функцией
   handleEndCallRef.current = handleEndCall
+
+  // Format seconds to MM:SS
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(Math.abs(seconds) / 60)
+    const secs = Math.abs(seconds) % 60
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
+  // Start countdown timer when connected
+  useEffect(() => {
+    if (status === 'connected' && !isTimerPaused) {
+      timerIntervalRef.current = setInterval(() => {
+        setRemainingSeconds(prev => prev - 1)
+      }, 1000)
+    }
+    
+    return () => {
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current)
+        timerIntervalRef.current = null
+      }
+    }
+  }, [status, isTimerPaused])
+
+  // Start recording when connected (doctor only)
+  useEffect(() => {
+    if (status === 'connected' && currentSenderType === 'doctor' && localStream) {
+      startRecording()
+    }
+    
+    return () => {
+      stopRecording()
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, currentSenderType])
+
+  // Start media recording
+  const startRecording = useCallback(() => {
+    try {
+      // We'll record the local stream (doctor's view)
+      // In a real app, you'd want to combine both streams
+      const streamToRecord = localStream
+      if (!streamToRecord) {
+        console.log('[VideoCall] No stream to record')
+        return
+      }
+
+      // Create a combined stream if we have both local and remote
+      const tracks: MediaStreamTrack[] = [...streamToRecord.getTracks()]
+      if (remoteStream) {
+        tracks.push(...remoteStream.getTracks())
+      }
+      
+      const combinedStream = new MediaStream(tracks)
+      combinedStreamRef.current = combinedStream
+      
+      const options = { mimeType: 'video/webm;codecs=vp9,opus' }
+      let recorder: MediaRecorder
+      
+      try {
+        recorder = new MediaRecorder(combinedStream, options)
+      } catch {
+        // Fallback to default
+        recorder = new MediaRecorder(combinedStream)
+      }
+      
+      recordedChunksRef.current = []
+      
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          recordedChunksRef.current.push(event.data)
+        }
+      }
+      
+      recorder.start(1000) // Collect data every second
+      mediaRecorderRef.current = recorder
+      console.log('[VideoCall] Recording started')
+    } catch (error) {
+      console.error('[VideoCall] Failed to start recording:', error)
+    }
+  }, [localStream, remoteStream])
+
+  // Stop recording and return blob
+  const stopRecording = useCallback((): Promise<Blob | null> => {
+    return new Promise((resolve) => {
+      const recorder = mediaRecorderRef.current
+      if (!recorder || recorder.state === 'inactive') {
+        resolve(null)
+        return
+      }
+      
+      recorder.onstop = () => {
+        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' })
+        recordedChunksRef.current = []
+        mediaRecorderRef.current = null
+        console.log('[VideoCall] Recording stopped, blob size:', blob.size)
+        resolve(blob)
+      }
+      
+      recorder.stop()
+    })
+  }, [])
+
+  // Handle consultation complete (doctor only)
+  const handleCompleteConsultation = useCallback(async () => {
+    if (currentSenderType !== 'doctor') return
+    
+    setIsEndingConsultation(true)
+    
+    try {
+      // Stop recording and get the blob
+      const recordingBlob = await stopRecording()
+      
+      // End the call
+      handleEndCall()
+      
+      // Notify parent component
+      if (onConsultationComplete) {
+        onConsultationComplete(recordingBlob)
+      }
+    } catch (error) {
+      console.error('[VideoCall] Failed to complete consultation:', error)
+      toast.error('Ошибка при завершении консультации')
+    } finally {
+      setIsEndingConsultation(false)
+    }
+  }, [currentSenderType, stopRecording, handleEndCall, onConsultationComplete])
+
+  // Toggle timer pause (doctor only)
+  const toggleTimerPause = useCallback(() => {
+    setIsTimerPaused(prev => !prev)
+  }, [])
 
   // Helper to get media stream with fallback
   const getMediaStream = useCallback(async (): Promise<MediaStream | null> => {
@@ -669,9 +819,28 @@ export function VideoCall({
         </div>
 
         {/* Call info - top left */}
-        <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2 z-10">
-          <div className="flex items-center gap-2">
+        <div className="absolute top-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg px-4 py-3 z-10">
+          <div className="flex items-center gap-3">
             <p className="text-white text-sm font-medium">{otherPartyName}</p>
+            
+            {/* Countdown timer */}
+            <div 
+              className={cn(
+                'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-mono',
+                remainingSeconds > 60 && 'bg-green-500/20 text-green-400',
+                remainingSeconds <= 60 && remainingSeconds > 0 && 'bg-yellow-500/20 text-yellow-400',
+                remainingSeconds <= 0 && 'bg-red-500/20 text-red-400'
+              )}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              {remainingSeconds <= 0 ? (
+                <span>Время вышло</span>
+              ) : (
+                <span>{formatTime(remainingSeconds)}</span>
+              )}
+              {isTimerPaused && <span className="text-xs">(пауза)</span>}
+            </div>
+            
             {/* Connection quality indicator */}
             <div 
               className={cn(
@@ -715,7 +884,7 @@ export function VideoCall({
 
         {/* Controls - fixed at bottom */}
         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent pt-12 pb-6 px-4 z-10">
-          <div className="flex justify-center items-center gap-4">
+          <div className="flex justify-center items-center gap-3 flex-wrap">
             <Button
               onClick={() => toggleAudio()}
               variant={isAudioEnabled ? 'secondary' : 'destructive'}
@@ -736,15 +905,50 @@ export function VideoCall({
               {isVideoEnabled ? <Video className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
             </Button>
             
-            <Button
-              onClick={handleEndCall}
-              variant="destructive"
-              size="lg"
-              className="rounded-full w-14 h-14 shrink-0"
-              title="Завершить звонок"
-            >
-              <PhoneOff className="w-6 h-6" />
-            </Button>
+            {/* Pause timer button - doctor only */}
+            {currentSenderType === 'doctor' && (
+              <Button
+                onClick={toggleTimerPause}
+                variant={isTimerPaused ? 'default' : 'secondary'}
+                size="lg"
+                className="rounded-full w-14 h-14 shrink-0"
+                title={isTimerPaused ? 'Продолжить время' : 'Остановить время'}
+              >
+                {isTimerPaused ? <Play className="w-6 h-6" /> : <Pause className="w-6 h-6" />}
+              </Button>
+            )}
+            
+            {/* End call button - for user */}
+            {currentSenderType === 'user' && (
+              <Button
+                onClick={handleEndCall}
+                variant="destructive"
+                size="lg"
+                className="rounded-full w-14 h-14 shrink-0"
+                title="Завершить звонок"
+              >
+                <PhoneOff className="w-6 h-6" />
+              </Button>
+            )}
+            
+            {/* Complete consultation button - doctor only */}
+            {currentSenderType === 'doctor' && (
+              <Button
+                onClick={handleCompleteConsultation}
+                disabled={isEndingConsultation}
+                variant="default"
+                size="lg"
+                className="rounded-full px-6 h-14 shrink-0 gap-2 bg-green-600 hover:bg-green-700"
+                title="Завершить консультацию"
+              >
+                {isEndingConsultation ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5" />
+                )}
+                <span className="hidden sm:inline">Завершить консультацию</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>

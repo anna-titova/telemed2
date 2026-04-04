@@ -284,5 +284,14 @@ export const Appointments: CollectionConfig = {
         { label: 'Отменена', value: 'cancelled' },
       ],
     },
+    {
+      name: 'recording',
+      type: 'upload',
+      relationTo: 'media',
+      label: 'Запись консультации',
+      admin: {
+        description: 'Видеозапись видеоконсультации (если проводилась)',
+      },
+    },
   ],
 }

@@ -13,6 +13,8 @@ interface DoctorAppointmentState {
   fetchAppointments: () => Promise<void>
   /** Force refetch */
   refetchAppointments: () => Promise<void>
+  /** Update appointment status */
+  updateAppointmentStatus: (appointmentId: number, status: ApiAppointment['status']) => void
   /** Reset store */
   reset: () => void
 }
@@ -54,6 +56,14 @@ export const useDoctorAppointmentStore = create<DoctorAppointmentState>((set, ge
     } finally {
       set({ loading: false })
     }
+  },
+
+  updateAppointmentStatus: (appointmentId, status) => {
+    set((state) => ({
+      appointments: state.appointments.map((a) =>
+        a.id === appointmentId ? { ...a, status } : a
+      ),
+    }))
   },
 
   reset: () => set(initialState),

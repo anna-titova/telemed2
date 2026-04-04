@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { getBaseUrl } from "@/lib/api/fetch"
 import { getSessionFromCookie } from "@/lib/auth/getSessionFromCookie"
 import type { ApiDoctor, ApiAppointment, PayloadListResponse } from "@/lib/api/types"
-import { ChatPage } from "@/components/chat/chat-page"
+import { DoctorChatWrapper } from "@/components/chat/doctor-chat-wrapper"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
@@ -84,10 +84,9 @@ export default async function LkMedChatPage({
       </header>
 
       <main className="flex-1 overflow-hidden">
-        <ChatPage
+        <DoctorChatWrapper
           appointments={activeAppointments}
-          currentSenderType="doctor"
-          currentSenderId={doctor.id}
+          doctorId={doctor.id}
           initialAppointmentId={initialAppointmentId}
         />
       </main>

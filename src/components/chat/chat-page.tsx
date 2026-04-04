@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { ChatSidebar } from './chat-sidebar'
 import { ChatWindow } from './chat-window'
 import { SocketProvider, useSocket } from '@/components/socket-provider'
@@ -12,20 +12,35 @@ interface ChatPageProps {
   currentSenderType: 'user' | 'doctor'
   currentSenderId: number
   initialAppointmentId?: number | null
+  onAppointmentCompleted?: (appointmentId: number) => void
 }
 
 function ChatPageContent({
-  appointments,
+  appointments: initialAppointments,
   currentSenderType,
   currentSenderId,
   initialAppointmentId,
+  onAppointmentCompleted,
 }: ChatPageProps) {
+  const [appointments, setAppointments] = useState(initialAppointments)
+  
   // Find initial appointment if provided
   const initialAppointment = initialAppointmentId 
     ? appointments.find(a => a.id === initialAppointmentId) || null
     : null
   
   const [selectedAppointment, setSelectedAppointment] = useState<ApiAppointment | null>(initialAppointment)
+  
+  // Handle appointment completion - update local state
+  const handleAppointmentCompleted = useCallback((appointmentId: number) => {
+    setAppointments(prev => 
+      prev.map(a => a.id === appointmentId ? { ...a, status: 'completed' as const } : a)
+    )
+    if (selectedAppointment?.id === appointmentId) {
+      setSelectedAppointment(prev => prev ? { ...prev, status: 'completed' as const } : null)
+    }
+    onAppointmentCompleted?.(appointmentId)
+  }, [selectedAppointment?.id, onAppointmentCompleted])
   const [isMobileView, setIsMobileView] = useState(false)
   const { isConnected, joinRoom } = useSocket()
 
@@ -67,6 +82,7 @@ function ChatPageContent({
             currentSenderType={currentSenderType}
             currentSenderId={currentSenderId}
             onBack={handleBack}
+            onAppointmentCompleted={handleAppointmentCompleted}
           />
         </div>
       )
@@ -104,6 +120,7 @@ function ChatPageContent({
             appointment={selectedAppointment}
             currentSenderType={currentSenderType}
             currentSenderId={currentSenderId}
+            onAppointmentCompleted={handleAppointmentCompleted}
           />
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-center p-6">
