@@ -78,7 +78,7 @@ export interface ApiAppointment {
   date: string // YYYY-MM-DD
   time: string // HH:MM
   price?: number | null
-  status: 'confirmed' | 'completed' | 'cancelled'
+  status: 'confirmed' | 'in_progress' | 'completed' | 'cancelled'
   recording?: ApiMedia | number | null
   createdAt: string
   updatedAt: string
