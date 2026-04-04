@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2 } from 'lucide-react'
+import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2, Upload, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MessageBubble } from './message-bubble'
@@ -55,6 +55,10 @@ export function ChatWindow({
   const [showCompleteDialog, setShowCompleteDialog] = useState(false)
   const [isCompleting, setIsCompleting] = useState(false)
   const [localStatus, setLocalStatus] = useState(appointment.status)
+  // Video saving state
+  const [isSavingVideo, setIsSavingVideo] = useState(false)
+  const [videoSaveProgress, setVideoSaveProgress] = useState(0)
+  const [videoSaveStatus, setVideoSaveStatus] = useState<'uploading' | 'processing' | 'saving' | 'done' | 'error' | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -273,26 +277,58 @@ export function ChatWindow({
   const handleConsultationComplete = useCallback(async (recordingBlob: Blob | null) => {
     // First, upload the recording if we have one
     if (recordingBlob && recordingBlob.size > 0) {
+      setIsSavingVideo(true)
+      setVideoSaveProgress(0)
+      setVideoSaveStatus('uploading')
+      
       try {
-        toast.loading('Сохранение записи консультации...')
-        
-        // Upload video to media
+        // Upload video to media with progress tracking
         const formData = new FormData()
         formData.append('file', recordingBlob, `consultation-${appointment.id}-${Date.now()}.webm`)
         formData.append('alt', `Запись консультации #${appointment.id}`)
         
-        const uploadResponse = await fetch(`${getBaseUrl()}/api/media`, {
-          method: 'POST',
-          credentials: 'include',
-          body: formData,
+        // Use XMLHttpRequest for progress tracking
+        const uploadPromise = new Promise<{ ok: boolean; data?: { doc?: { id: number } } }>((resolve) => {
+          const xhr = new XMLHttpRequest()
+          
+          xhr.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable) {
+              const percent = Math.round((e.loaded / e.total) * 100)
+              setVideoSaveProgress(percent)
+            }
+          })
+          
+          xhr.addEventListener('load', () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const data = JSON.parse(xhr.responseText)
+                resolve({ ok: true, data })
+              } catch {
+                resolve({ ok: false })
+              }
+            } else {
+              resolve({ ok: false })
+            }
+          })
+          
+          xhr.addEventListener('error', () => {
+            resolve({ ok: false })
+          })
+          
+          xhr.open('POST', `${getBaseUrl()}/api/media`)
+          xhr.withCredentials = true
+          xhr.send(formData)
         })
         
-        if (uploadResponse.ok) {
-          const mediaData = await uploadResponse.json()
-          const mediaId = mediaData.doc?.id
+        const uploadResult = await uploadPromise
+        
+        if (uploadResult.ok) {
+          setVideoSaveStatus('processing')
+          const mediaId = uploadResult.data?.doc?.id
           
           // Update appointment with recording
           if (mediaId) {
+            setVideoSaveStatus('saving')
             await fetch(`${getBaseUrl()}/api/appointments/${appointment.id}`, {
               method: 'PATCH',
               credentials: 'include',
@@ -301,16 +337,22 @@ export function ChatWindow({
             })
           }
           
-          toast.dismiss()
+          setVideoSaveStatus('done')
           toast.success('Запись консультации сохранена')
         } else {
-          toast.dismiss()
+          setVideoSaveStatus('error')
           toast.error('Не удалось сохранить запись')
         }
       } catch (error) {
         console.error('[ChatWindow] Failed to upload recording:', error)
-        toast.dismiss()
+        setVideoSaveStatus('error')
         toast.error('Ошибка при сохранении записи')
+      } finally {
+        // Keep sidebar visible for a moment after completion
+        setTimeout(() => {
+          setIsSavingVideo(false)
+          setVideoSaveStatus(null)
+        }, 2000)
       }
     }
     
@@ -344,6 +386,82 @@ export function ChatWindow({
         durationMinutes={getDurationMinutes()}
         onConsultationComplete={handleConsultationComplete}
       />
+      
+      {/* Video Saving Sidebar */}
+      {isSavingVideo && (
+        <div className="fixed right-4 top-1/2 -translate-y-1/2 z-50 w-72 bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
+          <div className="p-4 border-b border-border bg-muted/50">
+            <div className="flex items-center gap-3">
+              <div className={cn(
+                'w-10 h-10 rounded-full flex items-center justify-center',
+                videoSaveStatus === 'done' ? 'bg-green-100' : 
+                videoSaveStatus === 'error' ? 'bg-red-100' : 'bg-primary/10'
+              )}>
+                {videoSaveStatus === 'done' ? (
+                  <CheckCircle2 className="w-5 h-5 text-green-600" />
+                ) : videoSaveStatus === 'error' ? (
+                  <AlertCircle className="w-5 h-5 text-red-600" />
+                ) : (
+                  <Upload className="w-5 h-5 text-primary" />
+                )}
+              </div>
+              <div>
+                <h3 className="font-semibold text-sm text-foreground">
+                  {videoSaveStatus === 'done' ? 'Готово!' : 
+                   videoSaveStatus === 'error' ? 'Ошибка' : 
+                   'Сохранение записи'}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {videoSaveStatus === 'uploading' && 'Загрузка видео...'}
+                  {videoSaveStatus === 'processing' && 'Обработка...'}
+                  {videoSaveStatus === 'saving' && 'Сохранение в базу...'}
+                  {videoSaveStatus === 'done' && 'Запись сохранена'}
+                  {videoSaveStatus === 'error' && 'Не удалось сохранить'}
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="p-4">
+            {/* Progress bar */}
+            {videoSaveStatus === 'uploading' && (
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Прогресс загрузки</span>
+                  <span className="font-mono">{videoSaveProgress}%</span>
+                </div>
+                <div className="h-2 bg-muted rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-primary rounded-full transition-all duration-300 ease-out"
+                    style={{ width: `${videoSaveProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            
+            {/* Processing/Saving indicator */}
+            {(videoSaveStatus === 'processing' || videoSaveStatus === 'saving') && (
+              <div className="flex items-center justify-center py-2">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </div>
+            )}
+            
+            {/* Done state */}
+            {videoSaveStatus === 'done' && (
+              <p className="text-sm text-center text-green-600">
+                Видео консультации успешно сохранено
+              </p>
+            )}
+            
+            {/* Error state */}
+            {videoSaveStatus === 'error' && (
+              <p className="text-sm text-center text-red-600">
+                Попробуйте сохранить запись позже
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       
       {/* Header */}
       <div className="flex flex-col border-b border-border bg-card">
