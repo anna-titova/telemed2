@@ -29,6 +29,16 @@ export class AppointmentsApi {
   }
 
   /**
+   * Complete an appointment (doctor only - requires doctors-token cookie)
+   */
+  static async complete(appointmentId: number): Promise<ApiAppointment> {
+    return apiFetch<ApiAppointment>(`/api/appointments/${appointmentId}/complete`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+  }
+
+  /**
    * Fetch appointments for the current user (client-side)
    */
   static async fetchMyAppointments(): Promise<ApiAppointment[]> {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video } from 'lucide-react'
+import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MessageBubble } from './message-bubble'
@@ -14,12 +14,25 @@ import { cn } from '@/lib/utils'
 import { getBaseUrl } from '@/lib/api/fetch'
 import { VideoCall } from './video-call'
 import { useCallStore } from '@/stores/call-store'
+import { getCountdownParts, formatCountdown } from '@/lib/utils/date'
+import { AppointmentsApi } from '@/lib/api/appointments'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 interface ChatWindowProps {
   appointment: ApiAppointment
   currentSenderType: 'user' | 'doctor'
   currentSenderId: number
   onBack?: () => void
+  onAppointmentCompleted?: (appointmentId: number) => void
 }
 
 export function ChatWindow({
@@ -27,6 +40,7 @@ export function ChatWindow({
   currentSenderType,
   currentSenderId,
   onBack,
+  onAppointmentCompleted,
 }: ChatWindowProps) {
   const [inputValue, setInputValue] = useState('')
   const [isTyping, setIsTyping] = useState(false)
@@ -34,6 +48,12 @@ export function ChatWindow({
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [uploadedAttachment, setUploadedAttachment] = useState<ApiMessageAttachment | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [countdownParts, setCountdownParts] = useState(() => 
+    getCountdownParts(appointment.date, appointment.time)
+  )
+  const [showCompleteDialog, setShowCompleteDialog] = useState(false)
+  const [isCompleting, setIsCompleting] = useState(false)
+  const [localStatus, setLocalStatus] = useState(appointment.status)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -50,6 +70,39 @@ export function ChatWindow({
   const otherPartyName = currentSenderType === 'user' 
     ? appointment.doctorName || 'Врач'
     : appointment.userName || 'Пациент'
+
+  // Update countdown every second
+  useEffect(() => {
+    setCountdownParts(getCountdownParts(appointment.date, appointment.time))
+    const timer = setInterval(() => {
+      setCountdownParts(getCountdownParts(appointment.date, appointment.time))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [appointment.date, appointment.time])
+
+  // Sync local status when appointment changes
+  useEffect(() => {
+    setLocalStatus(appointment.status)
+  }, [appointment.status])
+
+  const isCompleted = localStatus === 'completed'
+  const canSendMessages = currentSenderType === 'doctor' || !isCompleted
+
+  // Handle complete appointment
+  const handleCompleteAppointment = async () => {
+    setIsCompleting(true)
+    try {
+      await AppointmentsApi.complete(appointment.id)
+      setLocalStatus('completed')
+      setShowCompleteDialog(false)
+      onAppointmentCompleted?.(appointment.id)
+    } catch (error) {
+      console.error('Failed to complete appointment:', error)
+      alert('Не удалось завершить консультацию')
+    } finally {
+      setIsCompleting(false)
+    }
+  }
 
   // Track tab visibility
   useEffect(() => {
@@ -239,17 +292,47 @@ export function ChatWindow({
         )}
         <div className="flex-1 min-w-0">
           <h2 className="font-semibold text-foreground truncate">{otherPartyName}</h2>
-          <p className="text-xs text-muted-foreground">
-            {appointment.specialty && <span>{appointment.specialty} • </span>}
-            {appointment.date}, {appointment.time}
-          </p>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {appointment.specialty && <span>{appointment.specialty} •</span>}
+            <span>{appointment.date}, {appointment.time}</span>
+            {isCompleted && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                <CheckCircle2 className="w-3 h-3" />
+                Завершена
+              </span>
+            )}
+          </div>
         </div>
+        
+        {/* Countdown timer */}
+        {countdownParts && !isCompleted && (
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-green-50 border border-green-200">
+            <Clock className="w-3.5 h-3.5 text-green-600" />
+            <span className="text-xs font-semibold text-green-700 font-mono tabular-nums">
+              {formatCountdown(countdownParts)}
+            </span>
+          </div>
+        )}
+        
+        {/* Complete button for doctor */}
+        {currentSenderType === 'doctor' && !isCompleted && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0 text-xs gap-1.5"
+            onClick={() => setShowCompleteDialog(true)}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Завершить</span>
+          </Button>
+        )}
+        
         <Button
           variant="ghost"
           size="icon"
           className="shrink-0"
           onClick={handleStartCall}
-          disabled={!isConnected || callStatus !== 'idle'}
+          disabled={!isConnected || callStatus !== 'idle' || isCompleted}
           title="Начать видеозвонок"
         >
           <Video className="w-5 h-5" />
@@ -259,6 +342,36 @@ export function ChatWindow({
           isConnected ? 'bg-green-500' : 'bg-muted-foreground'
         )} />
       </div>
+      
+      {/* Complete confirmation dialog */}
+      <AlertDialog open={showCompleteDialog} onOpenChange={setShowCompleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Завершить консультацию?</AlertDialogTitle>
+            <AlertDialogDescription>
+              После завершения консультации пациент больше не сможет отправлять сообщения в этот чат. 
+              Вы по-прежнему сможете просматривать историю переписки и приложенные материалы.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isCompleting}>Отмена</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleCompleteAppointment}
+              disabled={isCompleting}
+              className="bg-primary"
+            >
+              {isCompleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Завершение...
+                </>
+              ) : (
+                'Завершить'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -307,8 +420,16 @@ export function ChatWindow({
 
       {/* Input */}
       <div className="p-4 border-t border-border bg-card">
+        {/* Completed notice for client */}
+        {isCompleted && currentSenderType === 'user' && (
+          <div className="flex items-center gap-2 p-3 mb-3 rounded-lg bg-muted text-muted-foreground text-sm">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>Консультация завершена. Вы можете просматривать историю переписки и приложенные материалы.</span>
+          </div>
+        )}
+        
         {/* Attachment preview */}
-        {selectedFile && (
+        {selectedFile && canSendMessages && (
           <div className="mb-3 p-2 bg-muted rounded-lg flex items-center gap-2">
             {uploadedAttachment && uploadedAttachment.mimeType?.startsWith('image/') ? (
               <img 
@@ -342,47 +463,49 @@ export function ChatWindow({
           </div>
         )}
         
-        <div className="flex items-center gap-2">
-          {/* Hidden file input */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            className="hidden"
-            onChange={handleFileSelect}
-            accept="image/*,.pdf,.doc,.docx,.txt"
-          />
-          
-          {/* Attach button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="shrink-0"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={!isConnected || isUploading}
-          >
-            <Paperclip className="w-4 h-4" />
-          </Button>
-          
-          <Input
-            value={inputValue}
-            onChange={(e) => {
-              setInputValue(e.target.value)
-              handleTyping()
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder="Введите сообщение..."
-            className="flex-1"
-            disabled={!isConnected}
-          />
-          <Button
-            onClick={handleSend}
-            disabled={(!inputValue.trim() && !uploadedAttachment) || !isConnected || isUploading}
-            size="icon"
-          >
-            <Send className="w-4 h-4" />
-          </Button>
-        </div>
-        {!isConnected && (
+        {canSendMessages ? (
+          <div className="flex items-center gap-2">
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={handleFileSelect}
+              accept="image/*,.pdf,.doc,.docx,.txt"
+            />
+            
+            {/* Attach button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!isConnected || isUploading}
+            >
+              <Paperclip className="w-4 h-4" />
+            </Button>
+            
+            <Input
+              value={inputValue}
+              onChange={(e) => {
+                setInputValue(e.target.value)
+                handleTyping()
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="Введите сообщение..."
+              className="flex-1"
+              disabled={!isConnected}
+            />
+            <Button
+              onClick={handleSend}
+              disabled={(!inputValue.trim() && !uploadedAttachment) || !isConnected || isUploading}
+              size="icon"
+            >
+              <Send className="w-4 h-4" />
+            </Button>
+          </div>
+        ) : null}
+        {!isConnected && canSendMessages && (
           <p className="text-xs text-destructive mt-2">
             Нет подключения к серверу. Переподключение...
           </p>

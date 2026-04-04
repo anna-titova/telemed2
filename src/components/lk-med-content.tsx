@@ -1,14 +1,15 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useDoctorStore } from "@/stores/doctor-store"
 import { useDoctorAppointmentStore } from "@/stores/doctor-appointments-store"
 import { Button } from "@/components/ui/button"
-import { CalendarX, Calendar, Clock, User as UserIcon, MessageSquare, LogOut } from "lucide-react"
+import { CalendarX, Calendar, Clock, User as UserIcon, MessageSquare, LogOut, CheckCircle2 } from "lucide-react"
 import Link from "next/link"
 import type { ApiDoctor, ApiAppointment } from "@/lib/api/types"
 import { formatDate, getStatusLabel, getStatusColor, getUpcomingAppointment } from "@/lib/utils/date"
 import { AppointmentCountdownBanner } from "@/components/appointment-countdown-banner"
+import { cn } from "@/lib/utils"
 
 interface LkMedContentProps {
   initialDoctor: ApiDoctor
@@ -26,6 +27,12 @@ export function LkMedContent({ initialDoctor, initialAppointments }: LkMedConten
   const doctor = storeDoctor || initialDoctor
   const appointments = apptFetched ? storeAppointments : initialAppointments
   const upcomingAppointment = getUpcomingAppointment(appointments)
+  
+  const [filter, setFilter] = useState<'active' | 'completed'>('active')
+  
+  const activeAppointments = appointments.filter(a => a.status === 'confirmed')
+  const completedAppointments = appointments.filter(a => a.status === 'completed')
+  const filteredAppointments = filter === 'active' ? activeAppointments : completedAppointments
 
   // Sync doctor from server to store
   useEffect(() => {
@@ -83,27 +90,72 @@ export function LkMedContent({ initialDoctor, initialAppointments }: LkMedConten
           />
         )}
 
-        <h2 className="text-lg font-semibold text-foreground mb-4">
-          Мои консультации
-        </h2>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-foreground">
+            Мои консультации
+          </h2>
+          
+          {/* Filter tabs */}
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-muted">
+            <button
+              onClick={() => setFilter('active')}
+              className={cn(
+                "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+                filter === 'active' 
+                  ? "bg-background text-foreground shadow-sm" 
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Активные
+              {activeAppointments.length > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 text-xs rounded-full bg-green-100 text-green-700">
+                  {activeAppointments.length}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setFilter('completed')}
+              className={cn(
+                "px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+                filter === 'completed' 
+                  ? "bg-background text-foreground shadow-sm" 
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Завершенные
+              {completedAppointments.length > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 text-xs rounded-full bg-muted-foreground/20 text-muted-foreground">
+                  {completedAppointments.length}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
 
-        {appointments.length === 0 ? (
+        {filteredAppointments.length === 0 ? (
           <div className="rounded-xl border border-border bg-card p-8 flex flex-col items-center justify-center text-center gap-4">
             <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center">
-              <CalendarX className="w-7 h-7 text-muted-foreground" />
+              {filter === 'active' ? (
+                <CalendarX className="w-7 h-7 text-muted-foreground" />
+              ) : (
+                <CheckCircle2 className="w-7 h-7 text-muted-foreground" />
+              )}
             </div>
             <div>
               <p className="text-lg font-medium text-foreground">
-                У вас нет консультаций
+                {filter === 'active' ? 'Нет активных консультаций' : 'Нет завершенных консультаций'}
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                Новые консультации появятся здесь, когда пациенты запишутся к вам
+                {filter === 'active' 
+                  ? 'Новые консультации появятся здесь, когда пациенты запишутся к вам'
+                  : 'Завершенные консультации будут отображаться здесь'
+                }
               </p>
             </div>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {appointments.map((appt) => (
+            {filteredAppointments.map((appt) => (
               <div
                 key={appt.id}
                 className="rounded-xl border border-border bg-card p-5 flex flex-col sm:flex-row sm:items-center gap-4"
@@ -140,15 +192,13 @@ export function LkMedContent({ initialDoctor, initialAppointments }: LkMedConten
                       {getStatusLabel(appt.status)}
                     </span>
                   </div>
-                  {appt.status === "confirmed" && (
-                    <Link
-                      href={`/lk-med/chat?appointment=${appt.id}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card text-foreground hover:bg-secondary transition-colors"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      Написать
-                    </Link>
-                  )}
+                  <Link
+                    href={`/lk-med/chat?appointment=${appt.id}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card text-foreground hover:bg-secondary transition-colors"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    {appt.status === "confirmed" ? 'Написать' : 'Посмотреть'}
+                  </Link>
                 </div>
               </div>
             ))}
