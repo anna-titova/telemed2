@@ -566,38 +566,92 @@ export function VideoCall({
   // Set local video stream
   useEffect(() => {
     const videoElement = localVideoRef.current
+    console.log('[v0] Local video effect triggered', {
+      hasVideoElement: !!videoElement,
+      hasLocalStream: !!localStream,
+      isVideoEnabled,
+      currentStatus: status
+    })
+    
     if (videoElement && localStream) {
       // Set srcObject
       videoElement.srcObject = localStream
+      console.log('[v0] Set srcObject on local video')
       
-      // Try to play immediately
-      const playVideo = () => {
-        videoElement.play().then(() => {
-          console.log('[VideoCall] Local video playing successfully')
-          setIsLocalVideoPlaying(true)
-        }).catch((err) => {
-          console.warn('[VideoCall] Local video play failed, will retry:', err)
-          // Retry after a short delay
-          setTimeout(playVideo, 100)
-        })
-      }
-      
-      // Check if video has tracks and is ready
+      // Check video tracks
       const videoTracks = localStream.getVideoTracks()
-      if (videoTracks.length > 0) {
-        console.log('[VideoCall] Video track found, attempting to play')
-        playVideo()
-      } else {
-        console.log('[VideoCall] No video tracks, marking as playing (audio only)')
+      const audioTracks = localStream.getAudioTracks()
+      console.log('[v0] Stream tracks:', {
+        videoTracks: videoTracks.length,
+        audioTracks: audioTracks.length,
+        videoEnabled: videoTracks[0]?.enabled,
+        videoReadyState: videoTracks[0]?.readyState
+      })
+      
+      // If we have video tracks, try to play
+      if (videoTracks.length > 0 && videoTracks[0].enabled) {
+        // Use loadedmetadata event to know when video is ready
+        const handleLoadedMetadata = () => {
+          console.log('[v0] Video loadedmetadata event fired')
+          videoElement.play().then(() => {
+            console.log('[v0] Local video play() succeeded')
+            setIsLocalVideoPlaying(true)
+          }).catch((err) => {
+            console.warn('[v0] Local video play() failed:', err)
+            // Still mark as playing if autoplay is working
+            if (!videoElement.paused) {
+              setIsLocalVideoPlaying(true)
+            }
+          })
+        }
+        
+        // Check if already has metadata
+        if (videoElement.readyState >= 1) {
+          console.log('[v0] Video already has metadata, playing...')
+          handleLoadedMetadata()
+        } else {
+          console.log('[v0] Waiting for loadedmetadata...')
+          videoElement.addEventListener('loadedmetadata', handleLoadedMetadata, { once: true })
+        }
+        
+        // Also listen for canplay as backup
+        const handleCanPlay = () => {
+          console.log('[v0] Video canplay event fired')
+          if (!videoElement.paused) {
+            setIsLocalVideoPlaying(true)
+          }
+        }
+        videoElement.addEventListener('canplay', handleCanPlay, { once: true })
+        
+        // Fallback: check after a delay if video is playing
+        const fallbackTimeout = setTimeout(() => {
+          console.log('[v0] Fallback check:', {
+            paused: videoElement.paused,
+            readyState: videoElement.readyState,
+            currentTime: videoElement.currentTime
+          })
+          if (!videoElement.paused || videoElement.readyState >= 2) {
+            console.log('[v0] Fallback: marking video as playing')
+            setIsLocalVideoPlaying(true)
+          }
+        }, 500)
+        
+        return () => {
+          clearTimeout(fallbackTimeout)
+        }
+      } else if (videoTracks.length === 0) {
+        // Audio-only call
+        console.log('[v0] No video tracks - audio only call')
         setIsLocalVideoPlaying(true)
       }
     }
     
     // Reset playing state when stream is removed
     if (!localStream) {
+      console.log('[v0] No localStream, resetting isLocalVideoPlaying')
       setIsLocalVideoPlaying(false)
     }
-  }, [localStream])
+  }, [localStream, isVideoEnabled, status])
 
   // Set remote video stream
   useEffect(() => {
@@ -868,8 +922,16 @@ export function VideoCall({
             autoPlay
             playsInline
             muted
-            onPlay={() => setIsLocalVideoPlaying(true)}
-            onPause={() => setIsLocalVideoPlaying(false)}
+            onPlay={() => {
+              console.log('[v0] Local video onPlay event')
+              setIsLocalVideoPlaying(true)
+            }}
+            onPause={() => {
+              console.log('[v0] Local video onPause event')
+              setIsLocalVideoPlaying(false)
+            }}
+            onLoadedData={() => console.log('[v0] Local video onLoadedData event')}
+            onError={(e) => console.error('[v0] Local video error:', e)}
             className={cn(
               'w-full h-full object-cover',
               // Mirror local video for natural self-view
