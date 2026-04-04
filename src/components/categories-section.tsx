@@ -44,23 +44,23 @@ export async function CategoriesSection() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {categories.map((category) => (
               <Link key={category.id} href={`/category/${category.slug}`}>
-                <Card className="group h-full hover:shadow-lg transition-all duration-300 hover:border-primary/50 cursor-pointer">
-                  <CardContent className="px-5 py-4">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
-                        <CategoryIcon category={category} className="w-6 h-6" />
+                <Card className="group h-full py-0 hover:shadow-lg transition-all duration-300 hover:border-primary/50 cursor-pointer hover:scale-[1.01]">
+                  <CardContent className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
+                        <CategoryIcon category={category} className="w-5 h-5" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-semibold text-foreground mb-1 group-hover:text-primary transition-colors">
+                        <h3 className="text-base font-semibold text-foreground group-hover:text-primary transition-colors">
                           {category.name}
                         </h3>
                         {category.description && (
-                          <p className="text-sm text-muted-foreground line-clamp-1">
+                          <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
                             {category.description}
                           </p>
                         )}
                       </div>
-                      <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0" />
+                      <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0" />
                     </div>
                   </CardContent>
                 </Card>
