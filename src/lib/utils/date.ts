@@ -39,10 +39,12 @@ export function getInitials(name?: string | null, email?: string): string {
 /**
  * Get status label in Russian
  */
-export function getStatusLabel(status: 'confirmed' | 'completed' | 'cancelled'): string {
+export function getStatusLabel(status: 'confirmed' | 'in_progress' | 'completed' | 'cancelled'): string {
   switch (status) {
     case "confirmed":
       return "Подтверждена"
+    case "in_progress":
+      return "В процессе"
     case "completed":
       return "Завершена"
     case "cancelled":
@@ -109,10 +111,12 @@ export function formatCountdown(parts: ReturnType<typeof getCountdownParts>): st
 /**
  * Get status color classes for Tailwind
  */
-export function getStatusColor(status: 'confirmed' | 'completed' | 'cancelled'): string {
+export function getStatusColor(status: 'confirmed' | 'in_progress' | 'completed' | 'cancelled'): string {
   switch (status) {
     case "confirmed":
       return "bg-green-100 text-green-700 border border-green-200"
+    case "in_progress":
+      return "bg-blue-100 text-blue-700 border border-blue-200"
     case "completed":
       return "bg-muted text-muted-foreground border border-border"
     case "cancelled":
