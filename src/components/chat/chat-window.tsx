@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2, Upload, AlertCircle } from 'lucide-react'
+import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2, Upload, AlertCircle, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MessageBubble } from './message-bubble'
@@ -27,6 +27,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 interface ChatWindowProps {
   appointment: ApiAppointment
@@ -55,6 +62,8 @@ export function ChatWindow({
   const [showCompleteDialog, setShowCompleteDialog] = useState(false)
   const [isCompleting, setIsCompleting] = useState(false)
   const [localStatus, setLocalStatus] = useState(appointment.status)
+  const [showConsultationTypeDialog, setShowConsultationTypeDialog] = useState(false)
+  const [consultationType, setConsultationType] = useState<'video' | 'chat' | null>(null)
   // Video saving state
   const [isSavingVideo, setIsSavingVideo] = useState(false)
   const [videoSaveProgress, setVideoSaveProgress] = useState(0)
@@ -269,8 +278,45 @@ export function ChatWindow({
     }
   }
 
-  const handleStartCall = () => {
+  const handleStartConsultationClick = () => {
+    setShowConsultationTypeDialog(true)
+  }
+
+  const handleStartVideoConsultation = async () => {
+    setShowConsultationTypeDialog(false)
+    setConsultationType('video')
+    setLocalStatus('in_progress')
+    // Update status on backend
+    try {
+      await fetch(`${getBaseUrl()}/api/appointments/${appointment.id}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'in_progress' }),
+      })
+    } catch (error) {
+      console.error('Failed to update appointment status:', error)
+    }
     setCallStatus('calling')
+  }
+
+  const handleStartChatConsultation = async () => {
+    setShowConsultationTypeDialog(false)
+    setConsultationType('chat')
+    setLocalStatus('in_progress')
+    // Update status on backend
+    try {
+      await fetch(`${getBaseUrl()}/api/appointments/${appointment.id}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'in_progress' }),
+      })
+      toast.success('Консультация начата в чате')
+    } catch (error) {
+      console.error('Failed to update appointment status:', error)
+      toast.error('Не удалось начать консультацию')
+    }
   }
 
   // Handle consultation complete from VideoCall (with recording)
@@ -486,6 +532,26 @@ export function ChatWindow({
           </div>
         )}
         
+        {/* In progress banner */}
+        {localStatus === 'in_progress' && !isCompleted && (
+          <div className="px-5 py-4 bg-blue-50 border-b border-blue-200">
+            {appointment.specialty && (
+              <span className="text-sm font-medium text-blue-800 block mb-1">{appointment.specialty}</span>
+            )}
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500" />
+              </span>
+              <span className="text-base font-semibold text-blue-800">
+                Консультация в процессе
+                {consultationType === 'chat' && ' (чат)'}
+                {consultationType === 'video' && ' (видео)'}
+              </span>
+            </div>
+          </div>
+        )}
+        
         {/* Completed banner */}
         {isCompleted && (
           <div className="px-5 py-4 bg-muted border-b border-border">
@@ -518,8 +584,8 @@ export function ChatWindow({
             </div>
           </div>
           
-          {/* Complete button for doctor */}
-          {currentSenderType === 'doctor' && !isCompleted && (
+          {/* Complete button for doctor - show when consultation is in progress */}
+          {currentSenderType === 'doctor' && !isCompleted && localStatus === 'in_progress' && (
             <Button
               variant="outline"
               size="sm"
@@ -527,21 +593,35 @@ export function ChatWindow({
               onClick={() => setShowCompleteDialog(true)}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Завершить</span>
+              <span className="hidden sm:inline">Завершить консультацию</span>
             </Button>
           )}
           
-          {/* Video call button - only for doctor */}
-          {currentSenderType === 'doctor' && !isCompleted && (
+          {/* Start consultation button - only for doctor when not started */}
+          {currentSenderType === 'doctor' && !isCompleted && localStatus !== 'in_progress' && (
             <Button
               variant="default"
               size="sm"
               className="shrink-0 gap-1.5"
-              onClick={handleStartCall}
-              disabled={!isConnected || callStatus !== 'idle'}
+              onClick={handleStartConsultationClick}
+              disabled={!isConnected}
             >
               <Video className="w-4 h-4" />
               <span className="hidden sm:inline">Начать консультацию</span>
+            </Button>
+          )}
+          
+          {/* Video call button - for doctor when consultation is in progress */}
+          {currentSenderType === 'doctor' && !isCompleted && localStatus === 'in_progress' && callStatus === 'idle' && (
+            <Button
+              variant="default"
+              size="sm"
+              className="shrink-0 gap-1.5"
+              onClick={() => setCallStatus('calling')}
+              disabled={!isConnected}
+            >
+              <Video className="w-4 h-4" />
+              <span className="hidden sm:inline">Видеозвонок</span>
             </Button>
           )}
           <div className={cn(
@@ -580,6 +660,42 @@ export function ChatWindow({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Consultation type selection dialog */}
+      <Dialog open={showConsultationTypeDialog} onOpenChange={setShowConsultationTypeDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Начать консультацию</DialogTitle>
+            <DialogDescription>
+              Выберите способ проведения консультации
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4 py-4">
+            <Button
+              variant="outline"
+              className="h-auto py-6 flex flex-col items-center gap-3 hover:bg-primary/5 hover:border-primary"
+              onClick={handleStartVideoConsultation}
+            >
+              <Video className="w-8 h-8 text-primary" />
+              <div className="text-center">
+                <div className="font-semibold">Видеозвонок</div>
+                <div className="text-xs text-muted-foreground">Провести видеоконсультацию</div>
+              </div>
+            </Button>
+            <Button
+              variant="outline"
+              className="h-auto py-6 flex flex-col items-center gap-3 hover:bg-primary/5 hover:border-primary"
+              onClick={handleStartChatConsultation}
+            >
+              <MessageSquare className="w-8 h-8 text-primary" />
+              <div className="text-center">
+                <div className="font-semibold">В чате</div>
+                <div className="text-xs text-muted-foreground">Общение в текстовом чате</div>
+              </div>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
