@@ -73,4 +73,16 @@ export class AppointmentsApi {
     )
     return data.docs
   }
+
+  /**
+   * Complete an appointment (mark consultation as finished)
+   * Only doctors can complete appointments
+   */
+  static async completeAppointment(appointmentId: number): Promise<ApiAppointment> {
+    return apiFetch<{ doc: ApiAppointment }>(`/api/appointments/${appointmentId}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      body: JSON.stringify({ status: 'completed' }),
+    }).then(res => res.doc)
+  }
 }
