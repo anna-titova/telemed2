@@ -57,6 +57,9 @@ export function VideoCall({
   const [isEndingConsultation, setIsEndingConsultation] = useState(false)
   const combinedStreamRef = useRef<MediaStream | null>(null)
   
+  // Local video playing state - track if video is actually playing
+  const [isLocalVideoPlaying, setIsLocalVideoPlaying] = useState(false)
+  
   // Generate peerId once on mount and store in state
   const [stablePeerId] = useState(() => {
     const timestamp = Date.now()
@@ -98,6 +101,7 @@ export function VideoCall({
   const handleEndCall = useCallback(() => {
     console.log('[VideoCall] Ending call')
     callAnsweredRef.current = false
+    setIsLocalVideoPlaying(false)
     endCallSocket(appointmentId)
     endCallStore()
   }, [appointmentId, endCallSocket, endCallStore])
@@ -534,6 +538,18 @@ export function VideoCall({
   useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream
+      // Force play and track when video is actually playing
+      localVideoRef.current.play().then(() => {
+        console.log('[VideoCall] Local video playing')
+        setIsLocalVideoPlaying(true)
+      }).catch((err) => {
+        console.warn('[VideoCall] Local video play failed:', err)
+      })
+    }
+    
+    // Reset playing state when stream is removed
+    if (!localStream) {
+      setIsLocalVideoPlaying(false)
     }
   }, [localStream])
 
@@ -806,17 +822,24 @@ export function VideoCall({
             autoPlay
             playsInline
             muted
+            onPlay={() => setIsLocalVideoPlaying(true)}
+            onPause={() => setIsLocalVideoPlaying(false)}
             className={cn(
               'w-full h-full object-cover',
               // Mirror local video for natural self-view
               'scale-x-[-1]',
-              !isVideoEnabled && 'hidden'
+              // Hide video element when disabled (but keep it in DOM for srcObject)
+              !isVideoEnabled && 'opacity-0'
             )}
           />
-          {/* Show placeholder when video is disabled OR when no local stream */}
-          {(!isVideoEnabled || !localStream) && (
+          {/* Show placeholder when video is disabled OR not yet playing */}
+          {(!isVideoEnabled || !isLocalVideoPlaying) && (
             <div className="absolute inset-0 bg-muted flex items-center justify-center">
-              <VideoOff className="w-8 h-8 text-muted-foreground" />
+              {!isVideoEnabled ? (
+                <VideoOff className="w-8 h-8 text-muted-foreground" />
+              ) : (
+                <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+              )}
             </div>
           )}
         </div>
