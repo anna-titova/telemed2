@@ -7,6 +7,16 @@ import { useCallStore } from '@/stores/call-store'
 import { useSocket } from '@/components/socket-provider'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import type Peer from 'peerjs'
 import type { MediaConnection } from 'peerjs'
 import { getBaseUrl } from '@/lib/api/fetch'
@@ -60,6 +70,9 @@ export function VideoCall({
   // Local video playing state - track if video is actually playing
   const [isLocalVideoPlaying, setIsLocalVideoPlaying] = useState(false)
   
+  // End call confirmation dialog state
+  const [showEndCallConfirm, setShowEndCallConfirm] = useState(false)
+  
   // Generate peerId once on mount and store in state
   const [stablePeerId] = useState(() => {
     const timestamp = Date.now()
@@ -108,6 +121,22 @@ export function VideoCall({
 
   // Синхронизируем ref с актуальной функцией
   handleEndCallRef.current = handleEndCall
+
+  // Show end call confirmation dialog
+  const handleEndCallWithConfirm = useCallback(() => {
+    setShowEndCallConfirm(true)
+  }, [])
+
+  // Confirm end call
+  const confirmEndCall = useCallback(() => {
+    setShowEndCallConfirm(false)
+    handleEndCall()
+  }, [handleEndCall])
+
+  // Cancel end call
+  const cancelEndCall = useCallback(() => {
+    setShowEndCallConfirm(false)
+  }, [])
 
   // Format seconds to MM:SS
   const formatTime = (seconds: number) => {
@@ -536,15 +565,32 @@ export function VideoCall({
 
   // Set local video stream
   useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream
-      // Force play and track when video is actually playing
-      localVideoRef.current.play().then(() => {
-        console.log('[VideoCall] Local video playing')
+    const videoElement = localVideoRef.current
+    if (videoElement && localStream) {
+      // Set srcObject
+      videoElement.srcObject = localStream
+      
+      // Try to play immediately
+      const playVideo = () => {
+        videoElement.play().then(() => {
+          console.log('[VideoCall] Local video playing successfully')
+          setIsLocalVideoPlaying(true)
+        }).catch((err) => {
+          console.warn('[VideoCall] Local video play failed, will retry:', err)
+          // Retry after a short delay
+          setTimeout(playVideo, 100)
+        })
+      }
+      
+      // Check if video has tracks and is ready
+      const videoTracks = localStream.getVideoTracks()
+      if (videoTracks.length > 0) {
+        console.log('[VideoCall] Video track found, attempting to play')
+        playVideo()
+      } else {
+        console.log('[VideoCall] No video tracks, marking as playing (audio only)')
         setIsLocalVideoPlaying(true)
-      }).catch((err) => {
-        console.warn('[VideoCall] Local video play failed:', err)
-      })
+      }
     }
     
     // Reset playing state when stream is removed
@@ -880,7 +926,7 @@ export function VideoCall({
                 connectionQuality === 'good' ? 'Отличное соединение' :
                 connectionQuality === 'medium' ? 'Среднее соединение' :
                 connectionQuality === 'poor' ? 'Слабое соединение' :
-                'Проверка соединения...'
+                'Про��ерка соединения...'
               }
             >
               {connectionQuality === 'poor' ? (
@@ -900,7 +946,7 @@ export function VideoCall({
 
         {/* Close button - top right */}
         <Button
-          onClick={handleEndCall}
+          onClick={handleEndCallWithConfirm}
           variant="ghost"
           size="icon"
           className="absolute top-4 right-4 text-white hover:bg-white/20 z-10"
@@ -947,7 +993,7 @@ export function VideoCall({
             {/* End call button - for user */}
             {currentSenderType === 'user' && (
               <Button
-                onClick={handleEndCall}
+                onClick={handleEndCallWithConfirm}
                 variant="destructive"
                 size="lg"
                 className="rounded-full w-14 h-14 shrink-0"
@@ -977,6 +1023,24 @@ export function VideoCall({
             )}
           </div>
         </div>
+
+        {/* End call confirmation dialog */}
+        <AlertDialog open={showEndCallConfirm} onOpenChange={setShowEndCallConfirm}>
+          <AlertDialogContent className="z-[60]">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Завершить звонок?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Вы уверены, что хотите завершить звонок?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={cancelEndCall}>Нет</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmEndCall} variant="destructive">
+                Да, завершить
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     )
   }
