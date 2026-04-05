@@ -280,11 +280,11 @@ export function VideoCall({
     
     const turnConfig: RTCConfiguration = {
       iceServers: [
-        // OpenRelay TURN server
+        // ExpressTurn TURN server
         {
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:free.expressturn.com:3478',
+          username: '000000002090768353',
+          credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
         },
       ],
       iceTransportPolicy: 'relay' // Force relay to test TURN only
@@ -564,11 +564,11 @@ export function VideoCall({
         { urls: 'stun:stun4.l.google.com:19302' }
       )
       
-      // OpenRelay TURN server
+      // ExpressTurn TURN server
       iceServers.push({
-        urls: 'turn:openrelay.metered.ca:80',
-        username: 'openrelayproject',
-        credential: 'openrelayproject'
+        urls: 'turn:free.expressturn.com:3478',
+        username: '000000002090768353',
+        credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
       })
       
       console.log('[v0] ICE servers configured:', iceServers.length, 'servers')
