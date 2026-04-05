@@ -171,19 +171,30 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun2.l.google.com:19302' },
+        // OpenRelay TURN servers (free, reliable)
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turns:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
         // Metered STUN (your account)
         { urls: 'stun:secondniceee.metered.live:80' },
-        // Metered TURN servers (your account)
-        { 
-          urls: 'turn:secondniceee.metered.live:80',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        { 
-          urls: 'turn:secondniceee.metered.live:80?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
+        // Metered TURN servers (your account - fallback)
         { 
           urls: 'turn:secondniceee.metered.live:443',
           username: 'ac5baa70fa3a741d981527dd',
@@ -191,11 +202,6 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
         },
         { 
           urls: 'turn:secondniceee.metered.live:443?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        { 
-          urls: 'turns:secondniceee.metered.live:443',
           username: 'ac5baa70fa3a741d981527dd',
           credential: 'GQ8uoHDchehPcagM'
         },

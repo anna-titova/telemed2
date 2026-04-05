@@ -280,15 +280,16 @@ export function VideoCall({
     
     const turnConfig: RTCConfiguration = {
       iceServers: [
+        // Test OpenRelay first (most reliable)
         {
-          urls: 'turn:secondniceee.metered.live:443',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
         },
         {
-          urls: 'turn:secondniceee.metered.live:443?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
+          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
         },
       ],
       iceTransportPolicy: 'relay' // Force relay to test TURN only
@@ -568,7 +569,32 @@ export function VideoCall({
         { urls: 'stun:stun4.l.google.com:19302' }
       )
       
-      // Metered.ca TURN servers (your account)
+      // OpenRelay TURN servers (free, no auth required)
+      // These are public TURN servers maintained by the community
+      iceServers.push(
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turns:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        }
+      )
+      
+      // Metered.ca TURN servers (your account - as fallback)
       iceServers.push(
         // Metered STUN
         { urls: 'stun:secondniceee.metered.live:80' },
@@ -579,22 +605,12 @@ export function VideoCall({
           credential: 'GQ8uoHDchehPcagM'
         },
         { 
-          urls: 'turn:secondniceee.metered.live:80?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        { 
           urls: 'turn:secondniceee.metered.live:443',
           username: 'ac5baa70fa3a741d981527dd',
           credential: 'GQ8uoHDchehPcagM'
         },
         { 
           urls: 'turn:secondniceee.metered.live:443?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        { 
-          urls: 'turns:secondniceee.metered.live:443',
           username: 'ac5baa70fa3a741d981527dd',
           credential: 'GQ8uoHDchehPcagM'
         }
