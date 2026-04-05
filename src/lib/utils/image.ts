@@ -28,8 +28,14 @@ export function resolveImageUrl(
   }
 
   // --- Full URL (http:// or https://) ---
-  // Already complete, return as-is
+  // Check if it's a media URL that needs basePath injection
   if (url.startsWith('http://') || url.startsWith('https://')) {
+    const base = getBasePath()
+    // If basePath is configured and URL contains /api/media/file/ but NOT basePath
+    if (base && url.includes('/api/media/file/') && !url.includes(base)) {
+      // Insert basePath before /api/media/file/
+      return url.replace('/api/media/file/', `${base}/api/media/file/`)
+    }
     return url
   }
 
