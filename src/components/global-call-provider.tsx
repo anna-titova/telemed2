@@ -171,11 +171,11 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun2.l.google.com:19302' },
-        // OpenRelay TURN server
+        // ExpressTurn TURN server
         {
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:free.expressturn.com:3478',
+          username: '000000002090768353',
+          credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
         },
       ]
       
