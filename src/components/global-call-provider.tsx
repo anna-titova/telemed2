@@ -171,28 +171,11 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun2.l.google.com:19302' },
-        // Metered STUN (global relay)
-        { urls: 'stun:stun.relay.metered.ca:80' },
-        // Metered.ca Global Relay TURN servers (correct endpoint)
+        // OpenRelay TURN server
         {
-          urls: 'turn:global.relay.metered.ca:80',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:443',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        {
-          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
         },
       ]
       
