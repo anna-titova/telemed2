@@ -242,6 +242,14 @@ export function GlobalVideoCallOverlay() {
     const handleIncomingCall = (call: MediaConnection) => {
       console.log('[GlobalOverlay] Incoming PeerJS call')
       
+      // Ignore if we already have an active call
+      const currentStatus = useCallStore.getState().status
+      const existingCall = useCallStore.getState().currentCall
+      if (existingCall || currentStatus === 'connected' || currentStatus === 'connecting') {
+        console.log('[GlobalOverlay] Ignoring incoming call - already in call, status:', currentStatus)
+        return
+      }
+      
       if (localStream) {
         call.answer(localStream)
         setupCallHandlers(call)
@@ -264,14 +272,15 @@ export function GlobalVideoCallOverlay() {
 
   // Make outgoing call when remotePeerId is set and we're calling
   useEffect(() => {
-    if (status === 'calling' && remotePeerId && localStream && peerRef.current?.open) {
+    // Only make ONE call - check if we already have a currentCall
+    if (status === 'calling' && remotePeerId && localStream && peerRef.current?.open && !currentCall) {
       console.log('[GlobalOverlay] Making outgoing call to:', remotePeerId)
       setStatus('connecting')
       
       const call = peerRef.current.call(remotePeerId, localStream)
       setupCallHandlers(call)
     }
-  }, [status, remotePeerId, localStream, setStatus, setupCallHandlers])
+  }, [status, remotePeerId, localStream, currentCall, setStatus, setupCallHandlers])
 
   // End call handler
   const handleEndCall = useCallback(() => {
