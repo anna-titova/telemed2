@@ -210,12 +210,25 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
         })
       }
       
+      // PeerJS server configuration
+      // Use your own PeerJS server instead of public 0.peerjs.com
+      const peerHost = process.env.NEXT_PUBLIC_PEER_HOST || window.location.hostname
+      const peerPort = parseInt(process.env.NEXT_PUBLIC_PEER_PORT || '3002', 10)
+      const peerPath = process.env.NEXT_PUBLIC_PEER_PATH || '/peerjs'
+      const peerSecure = process.env.NEXT_PUBLIC_PEER_SECURE === 'true' || window.location.protocol === 'https:'
+      
       const peerOptions = {
+        host: peerHost,
+        port: peerPort,
+        path: peerPath,
+        secure: peerSecure,
         debug: 2,
         config: {
           iceServers,
         },
       }
+      
+      console.log('[v0] PeerJS connecting to:', { host: peerHost, port: peerPort, path: peerPath, secure: peerSecure })
 
       const newPeer = new PeerJS(peerId, peerOptions)
       
