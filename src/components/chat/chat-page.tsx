@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { ChatSidebar } from './chat-sidebar'
 import { ChatWindow } from './chat-window'
 import { SocketProvider, useSocket } from '@/components/socket-provider'
+import { PeerProvider } from '@/components/peer-provider'
 import type { ApiAppointment } from '@/lib/api/types'
 import { MessageSquare } from 'lucide-react'
 
@@ -146,7 +147,12 @@ export function ChatPage(props: ChatPageProps) {
       currentSenderType={props.currentSenderType} 
       currentSenderId={props.currentSenderId}
     >
-      <ChatPageContent {...props} />
+      <PeerProvider
+        currentSenderType={props.currentSenderType}
+        currentSenderId={props.currentSenderId}
+      >
+        <ChatPageContent {...props} />
+      </PeerProvider>
     </SocketProvider>
   )
 }

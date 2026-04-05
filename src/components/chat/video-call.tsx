@@ -5,6 +5,7 @@ import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, X, Wifi, WifiOff, Pause,
 import { Button } from '@/components/ui/button'
 import { useCallStore } from '@/stores/call-store'
 import { useSocket } from '@/components/socket-provider'
+import { usePeer } from '@/components/peer-provider'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import {
@@ -78,6 +79,9 @@ export function VideoCall({
     const timestamp = Date.now()
     return `${currentSenderType}-${currentSenderId}-${appointmentId}-${timestamp}`
   })
+  
+  // Use peer provider for stream management
+  const { getMediaStream: getMediaStreamFromProvider, reconnectLocalStream } = usePeer()
   
   const {
     peerId,
@@ -270,56 +274,6 @@ export function VideoCall({
     setIsTimerPaused(prev => !prev)
   }, [])
 
-  // Helper to get media stream with fallback
-  const getMediaStream = useCallback(async (): Promise<MediaStream | null> => {
-    // First try with both video and audio
-    try {
-      console.log('[VideoCall] Trying to get video + audio...')
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: true,
-      })
-      console.log('[VideoCall] Got video + audio stream')
-      return stream
-    } catch (err) {
-      console.warn('[VideoCall] Failed to get video + audio:', err)
-      toast.warning('Не удалось получить доступ к камере и микрофону, пробуем альтернативы...')
-    }
-    
-    // Fallback: try audio only
-    try {
-      console.log('[VideoCall] Trying audio only...')
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: false,
-        audio: true,
-      })
-      console.log('[VideoCall] Got audio-only stream')
-      toggleVideo(false) // Explicitly disable video
-      toast.info('Камера недоступна, звонок будет только аудио')
-      return stream
-    } catch (err) {
-      console.warn('[VideoCall] Failed to get audio only:', err)
-    }
-    
-    // Fallback: try video only
-    try {
-      console.log('[VideoCall] Trying video only...')
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: false,
-      })
-      console.log('[VideoCall] Got video-only stream')
-      toggleAudio(false) // Explicitly disable audio
-      toast.info('Микрофон недоступен, звонок будет только видео')
-      return stream
-    } catch (err) {
-      console.error('[VideoCall] Failed to get any media stream:', err)
-      toast.error('Не удалось получить доступ к камере или микрофону. Проверьте разрешения в браузере.')
-    }
-    
-    return null
-  }, [toggleVideo, toggleAudio])
-
   // Wrap peer ready check in a Promise
   const waitForPeerReady = useCallback((): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -343,7 +297,7 @@ export function VideoCall({
     })
   }, [])
 
-  // Start outgoing call - get media and signal via socket
+// Start outgoing call - get media and signal via socket
   const startCall = useCallback(async () => {
     const peerReady = await waitForPeerReady()
     
@@ -356,7 +310,8 @@ export function VideoCall({
 
     try {
       console.log('[VideoCall] Starting call...')
-      const stream = await getMediaStream()
+      // Use provider's getMediaStream which handles caching
+      const stream = await getMediaStreamFromProvider()
       
       if (!stream) {
         console.error('[VideoCall] Could not get any media stream')
@@ -364,8 +319,6 @@ export function VideoCall({
         setStatus('idle')
         return
       }
-      
-      setLocalStream(stream)
 
       // Get current peerId from store
       const currentPeerId = useCallStore.getState().peerId
@@ -377,7 +330,7 @@ export function VideoCall({
       }
       
       // Get caller name
-      const callerDisplayName = currentSenderType === 'doctor' ? '��рач' : 'Пациент'
+      const callerDisplayName = currentSenderType === 'doctor' ? 'Врач' : 'Пациент'
       
       // Signal the call via socket - the other party will receive 'incoming-call'
       console.log('[VideoCall] Signaling call with peerId:', currentPeerId)
@@ -389,7 +342,7 @@ export function VideoCall({
       toast.error('Ошибка при инициации звонка. Попробуйте еще раз.')
       setStatus('idle')
     }
-  }, [currentSenderType, appointmentId, initiateCallSocket, setLocalStream, setStatus, getMediaStream, waitForPeerReady])
+  }, [currentSenderType, appointmentId, initiateCallSocket, setStatus, getMediaStreamFromProvider, waitForPeerReady])
 
   // Setup call event handlers - returns cleanup function
   // Используем handleEndCallRef.current вместо handleEndCall напрямую,
@@ -674,9 +627,8 @@ export function VideoCall({
         console.log('[VideoCall] Tab became visible, checking local stream...')
         
         // Check if local stream is still active
-        const currentStream = localStream
-        if (currentStream) {
-          const videoTracks = currentStream.getVideoTracks()
+        if (localStream) {
+          const videoTracks = localStream.getVideoTracks()
           const allTracksActive = videoTracks.every(track => track.readyState === 'live' && track.enabled)
           
           if (!allTracksActive) {
@@ -684,38 +636,29 @@ export function VideoCall({
             toast.info('Переподключение камеры...')
             
             try {
-              // Get new stream
-              const newStream = await getMediaStream()
-              if (newStream) {
-                // Stop old tracks
-                currentStream.getTracks().forEach(track => track.stop())
-                
-                // Set new stream
-                setLocalStream(newStream)
-                
+              // Get new stream using provider
+              const newStream = await getMediaStreamFromProvider()
+              if (newStream && currentCall) {
                 // Replace tracks in peer connection if available
-                if (currentCall) {
-                  const peerConnection = (currentCall as MediaConnection & { peerConnection?: RTCPeerConnection }).peerConnection
-                  if (peerConnection) {
-                    const senders = peerConnection.getSenders()
-                    for (const sender of senders) {
-                      if (sender.track?.kind === 'video') {
-                        const newVideoTrack = newStream.getVideoTracks()[0]
-                        if (newVideoTrack) {
-                          await sender.replaceTrack(newVideoTrack)
-                          console.log('[VideoCall] Replaced video track')
-                        }
-                      } else if (sender.track?.kind === 'audio') {
-                        const newAudioTrack = newStream.getAudioTracks()[0]
-                        if (newAudioTrack) {
-                          await sender.replaceTrack(newAudioTrack)
-                          console.log('[VideoCall] Replaced audio track')
-                        }
+                const peerConnection = (currentCall as MediaConnection & { peerConnection?: RTCPeerConnection }).peerConnection
+                if (peerConnection) {
+                  const senders = peerConnection.getSenders()
+                  for (const sender of senders) {
+                    if (sender.track?.kind === 'video') {
+                      const newVideoTrack = newStream.getVideoTracks()[0]
+                      if (newVideoTrack) {
+                        await sender.replaceTrack(newVideoTrack)
+                        console.log('[VideoCall] Replaced video track')
+                      }
+                    } else if (sender.track?.kind === 'audio') {
+                      const newAudioTrack = newStream.getAudioTracks()[0]
+                      if (newAudioTrack) {
+                        await sender.replaceTrack(newAudioTrack)
+                        console.log('[VideoCall] Replaced audio track')
                       }
                     }
                   }
                 }
-                
                 toast.success('Камера переподключена')
               }
             } catch (error) {
@@ -731,7 +674,7 @@ export function VideoCall({
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [status, localStream, currentCall, getMediaStream, setLocalStream])
+  }, [status, localStream, currentCall, getMediaStreamFromProvider])
 
   // Monitor connection quality via WebRTC stats
   useEffect(() => {
@@ -799,17 +742,18 @@ export function VideoCall({
     }
   }, [status, currentCall, connectionQuality])
 
-  // Answer incoming call - only signals via socket, actual PeerJS answer is in useEffect
+// Answer incoming call - only signals via socket, actual PeerJS answer is in useEffect
   const handleAnswerCall = useCallback(async () => {
     if (!peerRef.current || !peerId) {
       console.error('[PeerJS] Peer not ready')
       return
     }
-
+    
     console.log('[VideoCall] Answering call...')
     setStatus('connecting')
     
-    const stream = await getMediaStream()
+    // Use provider's getMediaStream
+    const stream = await getMediaStreamFromProvider()
     
     if (stream) {
       setLocalStream(stream)
@@ -817,7 +761,7 @@ export function VideoCall({
     
     // Only signal via socket! PeerJS answer will be handled in useEffect below
     answerCallSocket(appointmentId, peerId)
-  }, [peerId, appointmentId, answerCallSocket, getMediaStream, setLocalStream, setStatus])
+  }, [peerId, appointmentId, answerCallSocket, getMediaStreamFromProvider, setLocalStream, setStatus])
 
   // Decline incoming call
   const handleDeclineCall = useCallback(() => {
