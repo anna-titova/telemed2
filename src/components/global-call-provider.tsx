@@ -8,7 +8,7 @@ import { useDoctorStore } from '@/stores/doctor-store'
 import { toast } from 'sonner'
 import type Peer from 'peerjs'
 import type { ApiActiveCall, ApiAppointment } from '@/lib/api/types'
-import { getBaseUrl } from '@/lib/api/base'
+import { getBaseUrl } from '@/lib/api'
 
 interface GlobalCallContextValue {
   // Socket
