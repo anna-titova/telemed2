@@ -498,7 +498,22 @@ export function ChatWindow({
   }
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div 
+      className="flex flex-col h-full bg-background relative"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Full-page drag overlay */}
+      {isDragging && (
+        <div className="absolute inset-0 flex items-center justify-center bg-primary/10 border-2 border-dashed border-primary z-50 pointer-events-none">
+          <div className="text-center bg-card p-6 rounded-xl shadow-lg">
+            <Upload className="w-12 h-12 text-primary mx-auto mb-3" />
+            <p className="text-lg font-medium text-primary">Перетащите файл сюда</p>
+            <p className="text-sm text-muted-foreground mt-1">Максимальный размер: 10MB</p>
+          </div>
+        </div>
+      )}
       {/* Video Call Overlay */}
       <VideoCall
         appointmentId={appointment.id}
@@ -827,7 +842,7 @@ export function ChatWindow({
               controls
               className="w-full max-h-80 rounded-lg bg-black"
             >
-              Ваш браузе�� не поддерживает воспроизведение видео
+              Ваш браузе���� не поддерживает воспроизведение видео
             </video>
           </div>
         )}
@@ -835,26 +850,8 @@ export function ChatWindow({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input with drag-drop support */}
-      <div 
-        className={cn(
-          "p-4 border-t border-border bg-card relative",
-          isDragging && "bg-primary/5 border-primary border-dashed"
-        )}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
-        {/* Drag overlay */}
-        {isDragging && (
-          <div className="absolute inset-0 flex items-center justify-center bg-primary/5 border-2 border-dashed border-primary rounded-lg z-10 pointer-events-none">
-            <div className="text-center">
-              <Upload className="w-8 h-8 text-primary mx-auto mb-2" />
-              <p className="text-sm font-medium text-primary">Перетащите файл сюда</p>
-            </div>
-          </div>
-        )}
-        
+      {/* Input area */}
+      <div className="p-4 border-t border-border bg-card">
         {/* Completed notice for client */}
         {isCompleted && currentSenderType === 'user' && (
           <div className="flex items-center gap-2 p-3 mb-3 rounded-lg bg-muted text-muted-foreground text-sm">
