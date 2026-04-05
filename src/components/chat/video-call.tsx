@@ -456,39 +456,35 @@ export function VideoCall({
         { urls: 'stun:stun4.l.google.com:19302' }
       )
       
-      // Free TURN servers - using Metered.ca free tier (more reliable than OpenRelay)
-      // Sign up at https://www.metered.ca/stun-turn for free credentials
-      // For now using public test servers
+      // Metered.ca TURN servers (your account)
       iceServers.push(
-        // Metered free STUN
-        { urls: 'stun:stun.relay.metered.ca:80' },
-        // Twilio STUN (backup)
-        { urls: 'stun:global.stun.twilio.com:3478' },
-        // Free TURN from metered.ca - sign up for your own credentials at metered.ca
+        // Metered STUN
+        { urls: 'stun:secondniceee.metered.live:80' },
+        // Metered TURN servers
         { 
-          urls: 'turn:standard.relay.metered.ca:80',
-          username: 'e8dd65b92c62d5e287e3a6d9',
-          credential: 'uWdWNmkhvyqTEuTB'
+          urls: 'turn:secondniceee.metered.live:80',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turn:standard.relay.metered.ca:80?transport=tcp',
-          username: 'e8dd65b92c62d5e287e3a6d9',
-          credential: 'uWdWNmkhvyqTEuTB'
+          urls: 'turn:secondniceee.metered.live:80?transport=tcp',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turn:standard.relay.metered.ca:443',
-          username: 'e8dd65b92c62d5e287e3a6d9',
-          credential: 'uWdWNmkhvyqTEuTB'
+          urls: 'turn:secondniceee.metered.live:443',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turn:standard.relay.metered.ca:443?transport=tcp',
-          username: 'e8dd65b92c62d5e287e3a6d9',
-          credential: 'uWdWNmkhvyqTEuTB'
+          urls: 'turn:secondniceee.metered.live:443?transport=tcp',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turns:standard.relay.metered.ca:443',
-          username: 'e8dd65b92c62d5e287e3a6d9',
-          credential: 'uWdWNmkhvyqTEuTB'
+          urls: 'turns:secondniceee.metered.live:443',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         }
       )
       
