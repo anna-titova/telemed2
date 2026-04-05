@@ -565,11 +565,31 @@ export function VideoCall({
       )
       
       // ExpressTurn TURN server
-      iceServers.push({
-        urls: 'turn:free.expressturn.com:3478',
-        username: '000000002090768353',
-        credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
-      })
+      iceServers.push(
+        {
+          urls: 'turn:free.expressturn.com:3478',
+          username: '000000002090768353',
+          credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
+        },
+        // Numb TURN server
+        {
+          urls: 'turn:numb.viagenie.ca',
+          username: 'webrtc@live.com',
+          credential: 'muazkh'
+        },
+        // Bistri TURN server
+        {
+          urls: 'turn:turn.bistri.com:80',
+          username: 'homeo',
+          credential: 'homeo'
+        },
+        // Anyfirewall TURN (TCP 443 for strict firewalls)
+        {
+          urls: 'turn:turn.anyfirewall.com:443?transport=tcp',
+          username: 'webrtc',
+          credential: 'webrtc'
+        }
+      )
       
       console.log('[v0] ICE servers configured:', iceServers.length, 'servers')
       
