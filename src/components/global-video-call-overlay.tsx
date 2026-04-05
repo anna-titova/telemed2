@@ -307,7 +307,7 @@ export function GlobalVideoCallOverlay() {
     
     const stream = await getMediaStream()
     if (!stream) {
-      toast.error('Не удалось получить доступ к камере/микрофону')
+      toast.error('Выдайте доступ к микрофону и камере для видеозвонка')
       setStatus('idle')
       return
     }

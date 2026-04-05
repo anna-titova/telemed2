@@ -282,7 +282,37 @@ export function ChatWindow({
     setShowConsultationTypeDialog(true)
   }
 
+  // Check camera/microphone permissions before starting video call
+  const checkMediaPermissions = async (): Promise<boolean> => {
+    try {
+      // Try to get media stream to check permissions
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: true, 
+        audio: true 
+      })
+      // Stop tracks immediately - we just needed to check permissions
+      stream.getTracks().forEach(track => track.stop())
+      return true
+    } catch (error) {
+      const err = error as DOMException
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        toast.error('Выдайте доступ к микрофону и камере для видеозвонка')
+      } else if (err.name === 'NotFoundError') {
+        toast.error('Камера или микрофон не найдены на устройстве')
+      } else {
+        toast.error('Не удалось получить доступ к камере и микрофону')
+      }
+      return false
+    }
+  }
+
   const handleStartVideoConsultation = async () => {
+    // First check media permissions
+    const hasPermissions = await checkMediaPermissions()
+    if (!hasPermissions) {
+      return // Don't proceed if no permissions
+    }
+    
     setShowConsultationTypeDialog(false)
     setConsultationType('video')
     setLocalStatus('in_progress')

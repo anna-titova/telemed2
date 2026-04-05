@@ -55,7 +55,7 @@ export function DoctorLoginForm() {
                   alt="Smartcardio"
                   width={56}
                   height={56}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               </div>
               <div className="flex flex-col leading-none gap-1">
