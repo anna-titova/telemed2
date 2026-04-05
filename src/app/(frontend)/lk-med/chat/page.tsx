@@ -56,9 +56,9 @@ export default async function LkMedChatPage({
     console.error("Failed to fetch appointments:", e)
   }
 
-  // Filter to only confirmed/completed appointments (active chats)
+  // Filter to only confirmed/in_progress/completed appointments (active chats)
   const activeAppointments = appointments.filter(
-    (a) => a.status === "confirmed" || a.status === "completed"
+    (a) => a.status === "confirmed" || a.status === "in_progress" || a.status === "completed"
   )
 
   return (
