@@ -274,6 +274,69 @@ export function VideoCall({
     setIsTimerPaused(prev => !prev)
   }, [])
 
+  // Test TURN server connectivity
+  const testTurnServer = useCallback(async () => {
+    console.log('[v0] [TURN] Testing TURN server connectivity...')
+    
+    const turnConfig: RTCConfiguration = {
+      iceServers: [
+        {
+          urls: 'turn:secondniceee.metered.live:443',
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
+        },
+        {
+          urls: 'turn:secondniceee.metered.live:443?transport=tcp',
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
+        },
+      ],
+      iceTransportPolicy: 'relay' // Force relay to test TURN only
+    }
+    
+    return new Promise<boolean>((resolve) => {
+      const pc = new RTCPeerConnection(turnConfig)
+      let foundRelay = false
+      
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          console.log('[v0] [TURN] Test candidate:', event.candidate.type, event.candidate.protocol)
+          if (event.candidate.type === 'relay') {
+            foundRelay = true
+            console.log('[v0] [TURN] SUCCESS - Got relay candidate from TURN server')
+          }
+        }
+      }
+      
+      pc.onicegatheringstatechange = () => {
+        console.log('[v0] [TURN] Test gathering state:', pc.iceGatheringState)
+        if (pc.iceGatheringState === 'complete') {
+          pc.close()
+          if (foundRelay) {
+            console.log('[v0] [TURN] TURN server is working!')
+            resolve(true)
+          } else {
+            console.error('[v0] [TURN] FAILED - No relay candidates, TURN server not responding or credentials invalid')
+            resolve(false)
+          }
+        }
+      }
+      
+      // Create a data channel to trigger ICE gathering
+      pc.createDataChannel('test')
+      pc.createOffer().then(offer => pc.setLocalDescription(offer)).catch(console.error)
+      
+      // Timeout after 10 seconds
+      setTimeout(() => {
+        if (pc.iceGatheringState !== 'complete') {
+          console.error('[v0] [TURN] Test timed out')
+          pc.close()
+          resolve(false)
+        }
+      }, 10000)
+    })
+  }, [])
+
   // Wrap peer ready check in a Promise
   const waitForPeerReady = useCallback((): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -310,6 +373,12 @@ export function VideoCall({
 
     try {
       console.log('[VideoCall] Starting call...')
+      
+      // Test TURN server first
+      const turnWorking = await testTurnServer()
+      if (!turnWorking) {
+        toast.warning('TURN сервер недоступен. Звонок может не работать за NAT.')
+      }
       // Use provider's getMediaStream which handles caching
       const stream = await getMediaStreamFromProvider()
       
@@ -342,7 +411,7 @@ export function VideoCall({
       toast.error('Ошибка при инициации звонка. Попробуйте еще раз.')
       setStatus('idle')
     }
-  }, [currentSenderType, appointmentId, initiateCallSocket, setStatus, getMediaStreamFromProvider, waitForPeerReady])
+  }, [currentSenderType, appointmentId, initiateCallSocket, setStatus, getMediaStreamFromProvider, waitForPeerReady, testTurnServer])
 
   // Setup call event handlers - returns cleanup function
   // Используем handleEndCallRef.current вместо handleEndCall напрямую,
@@ -369,17 +438,60 @@ export function VideoCall({
       handleEndCallRef.current()
     }
     
-    // Log ICE connection state changes
+    // Log ICE connection state changes with detailed diagnostics
     const peerConnection = (call as unknown as { peerConnection?: RTCPeerConnection }).peerConnection
     if (peerConnection) {
       console.log('[v0] [PeerJS] Initial ICE state:', peerConnection.iceConnectionState)
-      peerConnection.oniceconnectionstatechange = () => {
-        console.log('[v0] [PeerJS] ICE connection state:', peerConnection.iceConnectionState)
-        if (peerConnection.iceConnectionState === 'failed') {
-          console.error('[v0] [PeerJS] ICE connection failed - likely NAT traversal issue')
-          toast.error('Не удалось установить соединение. Проверьте подключение к интернету.')
+      
+      // Log ICE candidates for debugging
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate) {
+          const c = event.candidate
+          console.log('[v0] [ICE] Candidate:', c.type, c.protocol, c.address || 'no-addr', c.port)
+        } else {
+          console.log('[v0] [ICE] All candidates gathered')
         }
       }
+      
+      // Log ICE gathering state
+      peerConnection.onicegatheringstatechange = () => {
+        console.log('[v0] [ICE] Gathering state:', peerConnection.iceGatheringState)
+      }
+      
+      peerConnection.oniceconnectionstatechange = () => {
+        console.log('[v0] [PeerJS] ICE connection state:', peerConnection.iceConnectionState)
+        
+        if (peerConnection.iceConnectionState === 'failed') {
+          console.error('[v0] [PeerJS] ICE connection failed - TURN server may be unavailable or credentials expired')
+          
+          // Get detailed stats on failure
+          peerConnection.getStats().then((stats) => {
+            let hasRelayCandidate = false
+            stats.forEach((report) => {
+              if (report.type === 'local-candidate' || report.type === 'remote-candidate') {
+                console.log('[v0] [ICE] Candidate report:', report.candidateType, report.protocol, report.address)
+                if (report.candidateType === 'relay') {
+                  hasRelayCandidate = true
+                }
+              }
+              if (report.type === 'candidate-pair') {
+                console.log('[v0] [ICE] Pair:', report.state, report.localCandidateId, report.remoteCandidateId)
+              }
+            })
+            if (!hasRelayCandidate) {
+              console.error('[v0] [ICE] No relay candidates found - TURN server did not provide relay candidates!')
+              toast.error('TURN сервер недоступен. Проверьте настройки.')
+            } else {
+              toast.error('Не удалось установить соединение. Попробуйте еще раз.')
+            }
+          }).catch(console.error)
+        }
+        
+        if (peerConnection.iceConnectionState === 'disconnected') {
+          console.warn('[v0] [PeerJS] ICE disconnected - connection may recover')
+        }
+      }
+      
       peerConnection.onconnectionstatechange = () => {
         console.log('[v0] [PeerJS] Connection state:', peerConnection.connectionState)
       }
