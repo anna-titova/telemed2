@@ -303,5 +303,54 @@ export const Appointments: CollectionConfig = {
         description: 'Видеозапись видеоконсультации (если проводилась)',
       },
     },
+    // Active call state - stored in DB for reconnection support
+    {
+      name: 'activeCall',
+      type: 'group',
+      label: 'Активный звонок',
+      admin: {
+        description: 'Состояние текущего видеозвонка для поддержки переподключения',
+      },
+      fields: [
+        {
+          name: 'isActive',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'Звонок активен',
+        },
+        {
+          name: 'startedAt',
+          type: 'date',
+          label: 'Время начала',
+          admin: {
+            date: {
+              pickerAppearance: 'dayAndTime',
+            },
+          },
+        },
+        {
+          name: 'doctorPeerId',
+          type: 'text',
+          label: 'PeerJS ID врача',
+        },
+        {
+          name: 'userPeerId',
+          type: 'text',
+          label: 'PeerJS ID пациента',
+        },
+        {
+          name: 'doctorConnected',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'Врач подключен',
+        },
+        {
+          name: 'userConnected',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'Пациент подключен',
+        },
+      ],
+    },
   ],
 }

@@ -363,6 +363,18 @@ export interface Appointment {
   time: string;
   price?: number | null;
   status: 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+  /**
+   * Состояние текущего видеозвонка для поддержки переподключения
+   */
+  activeCall?: {
+    isActive?: boolean | null;
+    startedAt?: string | null;
+    doctorPeerId?: string | null;
+    userPeerId?: string | null;
+    doctorConnected?: boolean | null;
+    userConnected?: boolean | null;
+  };
+  recording?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
 }
@@ -652,9 +664,20 @@ export interface AppointmentsSelect<T extends boolean = true> {
   time?: T;
   price?: T;
   status?: T;
+  activeCall?:
+    | T
+    | {
+        isActive?: T;
+        startedAt?: T;
+        doctorPeerId?: T;
+        userPeerId?: T;
+        doctorConnected?: T;
+        userConnected?: T;
+      };
+  recording?: T;
   updatedAt?: T;
   createdAt?: T;
-}
+  }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "messages_select".

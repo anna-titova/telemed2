@@ -1,5 +1,13 @@
 import type { Server as SocketIOServer } from 'socket.io'
-import type { AuthenticatedSocket, CallSignalPayload, CallAnswerPayload, CallRejectPayload, CallEndPayload } from '../types'
+import type { 
+  AuthenticatedSocket, 
+  CallSignalPayload, 
+  CallAnswerPayload, 
+  CallRejectPayload, 
+  CallEndPayload,
+  CallParticipantLeavingPayload,
+  CallParticipantRejoiningPayload,
+} from '../types'
 
 /**
  * Handle initiating a call - notify the other party in the room
@@ -80,6 +88,41 @@ export function createCallEndHandler(io: SocketIOServer) {
     socket.to(roomName).emit('call-ended', {
       appointmentId,
       endedBy: socket.data.senderType,
+    })
+  }
+}
+
+/**
+ * Handle participant leaving (page close/navigate away during call)
+ */
+export function createCallParticipantLeavingHandler(io: SocketIOServer) {
+  return (socket: AuthenticatedSocket, data: CallParticipantLeavingPayload) => {
+    const { appointmentId, participantType } = data
+    const roomName = `appointment:${appointmentId}`
+    
+    console.log(`[Socket] Participant ${participantType} leaving call in room ${roomName}`)
+    
+    socket.to(roomName).emit('call-participant-left', {
+      appointmentId,
+      participantType,
+    })
+  }
+}
+
+/**
+ * Handle participant rejoining (returning to page during active call)
+ */
+export function createCallParticipantRejoiningHandler(io: SocketIOServer) {
+  return (socket: AuthenticatedSocket, data: CallParticipantRejoiningPayload) => {
+    const { appointmentId, participantType, peerId } = data
+    const roomName = `appointment:${appointmentId}`
+    
+    console.log(`[Socket] Participant ${participantType} rejoining call in room ${roomName} with peerId ${peerId}`)
+    
+    socket.to(roomName).emit('call-participant-rejoined', {
+      appointmentId,
+      participantType,
+      peerId,
     })
   }
 }

@@ -68,6 +68,15 @@ export interface ApiDoctor {
   updatedAt: string
 }
 
+export interface ApiActiveCall {
+  isActive?: boolean | null
+  startedAt?: string | null
+  doctorPeerId?: string | null
+  userPeerId?: string | null
+  doctorConnected?: boolean | null
+  userConnected?: boolean | null
+}
+
 export interface ApiAppointment {
   id: number
   doctor: ApiDoctor | number
@@ -79,6 +88,7 @@ export interface ApiAppointment {
   time: string // HH:MM
   price?: number | null
   status: 'confirmed' | 'in_progress' | 'completed' | 'cancelled'
+  activeCall?: ApiActiveCall | null
   recording?: ApiMedia | number | null
   createdAt: string
   updatedAt: string
