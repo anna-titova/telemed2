@@ -47,3 +47,15 @@ export interface CallRejectPayload {
 export interface CallEndPayload {
   appointmentId: number
 }
+
+// Reconnection types
+export interface CallParticipantLeavingPayload {
+  appointmentId: number
+  participantType: 'user' | 'doctor'
+}
+
+export interface CallParticipantRejoiningPayload {
+  appointmentId: number
+  participantType: 'user' | 'doctor'
+  peerId: string
+}

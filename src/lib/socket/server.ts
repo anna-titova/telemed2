@@ -1,6 +1,17 @@
 import type { Socket, Server as SocketIOServer } from 'socket.io'
 import type { Payload } from 'payload'
-import type { AuthenticatedSocket, SendMessagePayload, JoinRoomPayload, MarkReadPayload, CallSignalPayload, CallAnswerPayload, CallRejectPayload, CallEndPayload } from './types'
+import type { 
+  AuthenticatedSocket, 
+  SendMessagePayload, 
+  JoinRoomPayload, 
+  MarkReadPayload, 
+  CallSignalPayload, 
+  CallAnswerPayload, 
+  CallRejectPayload, 
+  CallEndPayload,
+  CallParticipantLeavingPayload,
+  CallParticipantRejoiningPayload,
+} from './types'
 import { createAuthMiddleware } from './middleware/authMiddleware'
 import { createJoinRoomHandler } from './handlers/joinRoomHandler'
 import { createLeaveRoomHandler } from './handlers/leaveRoomHandler'
@@ -9,7 +20,14 @@ import { createMarkReadHandler } from './handlers/markReadHandler'
 import { createTypingHandler } from './handlers/typingHandler'
 import { createStopTypingHandler } from './handlers/stopTypingHandler'
 import { createDisconnectHandler } from './handlers/disconnectHandler'
-import { createCallHandler, createCallAnswerHandler, createCallRejectHandler, createCallEndHandler } from './handlers/callHandler'
+import { 
+  createCallHandler, 
+  createCallAnswerHandler, 
+  createCallRejectHandler, 
+  createCallEndHandler,
+  createCallParticipantLeavingHandler,
+  createCallParticipantRejoiningHandler,
+} from './handlers/callHandler'
 import { rateLimitMap } from './config/rate-limit.config'
 
 /**
@@ -50,6 +68,8 @@ export function initializeSocketServer(io: SocketIOServer, payload: Payload) {
   const callAnswerHandler = createCallAnswerHandler(io)
   const callRejectHandler = createCallRejectHandler(io)
   const callEndHandler = createCallEndHandler(io)
+  const callParticipantLeavingHandler = createCallParticipantLeavingHandler(io)
+  const callParticipantRejoiningHandler = createCallParticipantRejoiningHandler(io)
   const disconnectHandler = createDisconnectHandler()
 
   io.on('connection', (socket: Socket) => {
@@ -77,6 +97,10 @@ export function initializeSocketServer(io: SocketIOServer, payload: Payload) {
     socket.on('call-answer', (data: CallAnswerPayload) => callAnswerHandler(authSocket, data))
     socket.on('call-reject', (data: CallRejectPayload) => callRejectHandler(authSocket, data))
     socket.on('call-end', (data: CallEndPayload) => callEndHandler(authSocket, data))
+    
+    // Participant reconnection events
+    socket.on('call-participant-leaving', (data: CallParticipantLeavingPayload) => callParticipantLeavingHandler(authSocket, data))
+    socket.on('call-participant-rejoining', (data: CallParticipantRejoiningPayload) => callParticipantRejoiningHandler(authSocket, data))
 
     // Disconnect handler
     socket.on('disconnect', () => disconnectHandler(authSocket))
