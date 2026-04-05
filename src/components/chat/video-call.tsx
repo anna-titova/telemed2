@@ -463,28 +463,28 @@ export function VideoCall({
         // Metered TURN servers
         { 
           urls: 'turn:secondniceee.metered.live:80',
-          username: 'secondniceee',
-          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
         },
         { 
           urls: 'turn:secondniceee.metered.live:80?transport=tcp',
-          username: 'secondniceee',
-          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
         },
         { 
           urls: 'turn:secondniceee.metered.live:443',
-          username: 'secondniceee',
-          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
         },
         { 
           urls: 'turn:secondniceee.metered.live:443?transport=tcp',
-          username: 'secondniceee',
-          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
         },
         { 
           urls: 'turns:secondniceee.metered.live:443',
-          username: 'secondniceee',
-          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
         }
       )
       
