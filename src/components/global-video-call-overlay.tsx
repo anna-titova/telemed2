@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
-import { getBaseUrl } from '@/lib/api/base'
+import { getBaseUrl } from '@/lib/api'
 import { toast } from 'sonner'
 import {
   Phone,
