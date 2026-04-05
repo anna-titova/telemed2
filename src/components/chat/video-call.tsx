@@ -280,16 +280,11 @@ export function VideoCall({
     
     const turnConfig: RTCConfiguration = {
       iceServers: [
-        // Test Metered Global Relay
+        // OpenRelay TURN server
         {
-          urls: 'turn:global.relay.metered.ca:80',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:443',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
         },
       ],
       iceTransportPolicy: 'relay' // Force relay to test TURN only
@@ -569,32 +564,12 @@ export function VideoCall({
         { urls: 'stun:stun4.l.google.com:19302' }
       )
       
-      // Metered.ca Global Relay TURN servers (correct endpoint)
-      iceServers.push(
-        // Metered STUN
-        { urls: 'stun:stun.relay.metered.ca:80' },
-        // Metered TURN servers - global relay
-        {
-          urls: 'turn:global.relay.metered.ca:80',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:443',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        },
-        {
-          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-          username: 'ac5baa70fa3a741d981527dd',
-          credential: 'GQ8uoHDchehPcagM'
-        }
-      )
+      // OpenRelay TURN server
+      iceServers.push({
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      })
       
       console.log('[v0] ICE servers configured:', iceServers.length, 'servers')
       
