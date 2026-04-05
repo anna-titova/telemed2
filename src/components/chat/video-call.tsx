@@ -280,16 +280,16 @@ export function VideoCall({
     
     const turnConfig: RTCConfiguration = {
       iceServers: [
-        // Test OpenRelay first (most reliable)
+        // Test Metered Global Relay
         {
-          urls: 'turn:openrelay.metered.ca:443',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:global.relay.metered.ca:80',
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
         },
         {
-          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:global.relay.metered.ca:443',
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
         },
       ],
       iceTransportPolicy: 'relay' // Force relay to test TURN only
@@ -569,48 +569,28 @@ export function VideoCall({
         { urls: 'stun:stun4.l.google.com:19302' }
       )
       
-      // OpenRelay TURN servers (free, no auth required)
-      // These are public TURN servers maintained by the community
-      iceServers.push(
-        {
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        },
-        {
-          urls: 'turn:openrelay.metered.ca:443',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        },
-        {
-          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        },
-        {
-          urls: 'turns:openrelay.metered.ca:443',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        }
-      )
-      
-      // Metered.ca TURN servers (your account - as fallback)
+      // Metered.ca Global Relay TURN servers (correct endpoint)
       iceServers.push(
         // Metered STUN
-        { urls: 'stun:secondniceee.metered.live:80' },
-        // Metered TURN servers
-        { 
-          urls: 'turn:secondniceee.metered.live:80',
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        // Metered TURN servers - global relay
+        {
+          urls: 'turn:global.relay.metered.ca:80',
           username: 'ac5baa70fa3a741d981527dd',
           credential: 'GQ8uoHDchehPcagM'
         },
-        { 
-          urls: 'turn:secondniceee.metered.live:443',
+        {
+          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
           username: 'ac5baa70fa3a741d981527dd',
           credential: 'GQ8uoHDchehPcagM'
         },
-        { 
-          urls: 'turn:secondniceee.metered.live:443?transport=tcp',
+        {
+          urls: 'turn:global.relay.metered.ca:443',
+          username: 'ac5baa70fa3a741d981527dd',
+          credential: 'GQ8uoHDchehPcagM'
+        },
+        {
+          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
           username: 'ac5baa70fa3a741d981527dd',
           credential: 'GQ8uoHDchehPcagM'
         }
