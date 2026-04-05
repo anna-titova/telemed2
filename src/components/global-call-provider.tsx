@@ -171,21 +171,35 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun2.l.google.com:19302' },
-        // OpenRelay TURN servers (free, public)
+        // Metered free STUN
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        // Twilio STUN (backup)
+        { urls: 'stun:global.stun.twilio.com:3478' },
+        // Free TURN from metered.ca
         { 
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:standard.relay.metered.ca:80',
+          username: 'e8dd65b92c62d5e287e3a6d9',
+          credential: 'uWdWNmkhvyqTEuTB'
         },
         { 
-          urls: 'turn:openrelay.metered.ca:443',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:standard.relay.metered.ca:80?transport=tcp',
+          username: 'e8dd65b92c62d5e287e3a6d9',
+          credential: 'uWdWNmkhvyqTEuTB'
         },
         { 
-          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:standard.relay.metered.ca:443',
+          username: 'e8dd65b92c62d5e287e3a6d9',
+          credential: 'uWdWNmkhvyqTEuTB'
+        },
+        { 
+          urls: 'turn:standard.relay.metered.ca:443?transport=tcp',
+          username: 'e8dd65b92c62d5e287e3a6d9',
+          credential: 'uWdWNmkhvyqTEuTB'
+        },
+        { 
+          urls: 'turns:standard.relay.metered.ca:443',
+          username: 'e8dd65b92c62d5e287e3a6d9',
+          credential: 'uWdWNmkhvyqTEuTB'
         },
       ]
       
