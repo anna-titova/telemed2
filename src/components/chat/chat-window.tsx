@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Send, ArrowLeft, Paperclip, X, FileIcon, Loader2, Video, Clock, CheckCircle2, Upload, AlertCircle, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { MessageBubble } from './message-bubble'
 import { useSocket } from '@/components/socket-provider'
 import { useChatStore } from '@/stores/chat-store'
@@ -177,49 +176,7 @@ export function ChatWindow({
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-
-    // Max 10MB
-    if (file.size > 10 * 1024 * 1024) {
-      alert('Файл слишком большой. Максимальный размер: 10MB')
-      return
-    }
-
-    setSelectedFile(file)
-    setIsUploading(true)
-
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-
-      const baseUrl = getBaseUrl()
-      const response = await fetch(`${baseUrl}/api/media`, {
-        method: 'POST',
-        credentials: 'include',
-        body: formData,
-      })
-
-      if (!response.ok) {
-        throw new Error('Ошибка загрузки файла')
-      }
-
-      const data = await response.json()
-      setUploadedAttachment({
-        id: data.doc.id,
-        url: data.doc.url,
-        filename: data.doc.filename,
-        mimeType: data.doc.mimeType,
-        filesize: data.doc.filesize,
-        width: data.doc.width,
-        height: data.doc.height,
-      })
-    } catch (err) {
-      console.error('Upload error:', err)
-      alert('Не удалось загрузить файл')
-      setSelectedFile(null)
-    } finally {
-      setIsUploading(false)
-    }
-
+    await uploadFile(file)
     // Reset input
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -271,10 +228,99 @@ export function ChatWindow({
     }
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSend()
+    }
+    // Shift+Enter allows new line (default behavior)
+  }
+
+  // Handle paste from clipboard (Ctrl+V for images)
+  const handlePaste = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items
+    if (!items) return
+
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        e.preventDefault()
+        const file = item.getAsFile()
+        if (file) {
+          await uploadFile(file)
+        }
+        return
+      }
+    }
+  }
+
+  // Handle drag and drop
+  const [isDragging, setIsDragging] = useState(false)
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+
+    const files = e.dataTransfer?.files
+    if (files && files.length > 0) {
+      await uploadFile(files[0])
+    }
+  }
+
+  // Shared upload function
+  const uploadFile = async (file: File) => {
+    // Max 10MB
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Файл слишком большой. Максимальный размер: 10MB')
+      return
+    }
+
+    setSelectedFile(file)
+    setIsUploading(true)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const baseUrl = getBaseUrl()
+      const response = await fetch(`${baseUrl}/api/media`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      })
+
+      if (!response.ok) {
+        throw new Error('Ошибка загрузки файла')
+      }
+
+      const data = await response.json()
+      setUploadedAttachment({
+        id: data.doc.id,
+        url: data.doc.url,
+        filename: data.doc.filename,
+        mimeType: data.doc.mimeType,
+        filesize: data.doc.filesize,
+        width: data.doc.width,
+        height: data.doc.height,
+      })
+    } catch (err) {
+      console.error('Upload error:', err)
+      toast.error('Не удалось загрузить файл')
+      setSelectedFile(null)
+    } finally {
+      setIsUploading(false)
     }
   }
 
@@ -789,8 +835,26 @@ export function ChatWindow({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
-      <div className="p-4 border-t border-border bg-card">
+      {/* Input with drag-drop support */}
+      <div 
+        className={cn(
+          "p-4 border-t border-border bg-card relative",
+          isDragging && "bg-primary/5 border-primary border-dashed"
+        )}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {/* Drag overlay */}
+        {isDragging && (
+          <div className="absolute inset-0 flex items-center justify-center bg-primary/5 border-2 border-dashed border-primary rounded-lg z-10 pointer-events-none">
+            <div className="text-center">
+              <Upload className="w-8 h-8 text-primary mx-auto mb-2" />
+              <p className="text-sm font-medium text-primary">Перетащите файл сюда</p>
+            </div>
+          </div>
+        )}
+        
         {/* Completed notice for client */}
         {isCompleted && currentSenderType === 'user' && (
           <div className="flex items-center gap-2 p-3 mb-3 rounded-lg bg-muted text-muted-foreground text-sm">
@@ -835,7 +899,7 @@ export function ChatWindow({
         )}
         
         {canSendMessages ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-end gap-2">
             {/* Hidden file input */}
             <input
               ref={fileInputRef}
@@ -849,28 +913,37 @@ export function ChatWindow({
             <Button
               variant="ghost"
               size="icon"
-              className="shrink-0"
+              className="shrink-0 mb-0.5"
               onClick={() => fileInputRef.current?.click()}
               disabled={!isConnected || isUploading}
             >
               <Paperclip className="w-4 h-4" />
             </Button>
             
-            <Input
+            <textarea
               value={inputValue}
               onChange={(e) => {
                 setInputValue(e.target.value)
                 handleTyping()
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Введите сообщение..."
-              className="flex-1"
+              onPaste={handlePaste}
+              placeholder="Введите сообщение... (Shift+Enter для новой строки)"
+              className="flex-1 min-h-[40px] max-h-[120px] px-3 py-2 rounded-md border border-input bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={!isConnected}
+              rows={1}
+              style={{ height: 'auto' }}
+              onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement
+                target.style.height = 'auto'
+                target.style.height = Math.min(target.scrollHeight, 120) + 'px'
+              }}
             />
             <Button
               onClick={handleSend}
               disabled={(!inputValue.trim() && !uploadedAttachment) || !isConnected || isUploading}
               size="icon"
+              className="shrink-0 mb-0.5"
             >
               <Send className="w-4 h-4" />
             </Button>

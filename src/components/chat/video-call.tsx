@@ -349,20 +349,40 @@ export function VideoCall({
   // чтобы избежать пересоздания setupCallHandlers при изменении зависимостей handleEndCall
   const setupCallHandlers = useCallback((call: MediaConnection): (() => void) => {
     const onStream = (remoteStream: MediaStream) => {
-      console.log('[PeerJS] Received remote stream')
+      console.log('[v0] [PeerJS] Received remote stream:', {
+        tracks: remoteStream.getTracks().map(t => ({ kind: t.kind, enabled: t.enabled, muted: t.muted, readyState: t.readyState })),
+        id: remoteStream.id,
+        active: remoteStream.active
+      })
       setRemoteStream(remoteStream)
       setStatus('connected')
     }
 
     const onClose = () => {
-      console.log('[PeerJS] Call closed')
+      console.log('[v0] [PeerJS] Call closed')
       handleEndCallRef.current()
     }
 
     const onError = (err: Error) => {
-      console.error('[PeerJS] Call error:', err)
+      console.error('[v0] [PeerJS] Call error:', err.name, err.message)
       toast.error('Ошибка соединения. Звонок завершен.')
       handleEndCallRef.current()
+    }
+    
+    // Log ICE connection state changes
+    const peerConnection = (call as unknown as { peerConnection?: RTCPeerConnection }).peerConnection
+    if (peerConnection) {
+      console.log('[v0] [PeerJS] Initial ICE state:', peerConnection.iceConnectionState)
+      peerConnection.oniceconnectionstatechange = () => {
+        console.log('[v0] [PeerJS] ICE connection state:', peerConnection.iceConnectionState)
+        if (peerConnection.iceConnectionState === 'failed') {
+          console.error('[v0] [PeerJS] ICE connection failed - likely NAT traversal issue')
+          toast.error('Не удалось установить соединение. Проверьте подключение к интернету.')
+        }
+      }
+      peerConnection.onconnectionstatechange = () => {
+        console.log('[v0] [PeerJS] Connection state:', peerConnection.connectionState)
+      }
     }
 
     call.on('stream', onStream)
@@ -414,12 +434,31 @@ export function VideoCall({
       console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, stablePeerId })
       
       // ICE servers config - STUN and TURN for NAT traversal
-      const iceServers: RTCIceServer[] = [
-        // Google STUN servers
+      // Custom TURN server takes priority if configured
+      const iceServers: RTCIceServer[] = []
+      
+      // Add custom TURN server FIRST if configured (highest priority)
+      if (process.env.NEXT_PUBLIC_TURN_URL) {
+        console.log('[v0] Using custom TURN server:', process.env.NEXT_PUBLIC_TURN_URL)
+        iceServers.push({
+          urls: process.env.NEXT_PUBLIC_TURN_URL,
+          username: process.env.NEXT_PUBLIC_TURN_USERNAME || '',
+          credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || '',
+        })
+      }
+      
+      // Google STUN servers (for NAT type discovery)
+      iceServers.push(
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun2.l.google.com:19302' },
-        // OpenRelay TURN servers (free, public)
+        { urls: 'stun:stun3.l.google.com:19302' },
+        { urls: 'stun:stun4.l.google.com:19302' }
+      )
+      
+      // Free TURN servers as fallback (may be unreliable)
+      // OpenRelay TURN servers
+      iceServers.push(
         { 
           urls: 'turn:openrelay.metered.ca:80',
           username: 'openrelayproject',
@@ -434,17 +473,10 @@ export function VideoCall({
           urls: 'turn:openrelay.metered.ca:443?transport=tcp',
           username: 'openrelayproject',
           credential: 'openrelayproject'
-        },
-      ]
+        }
+      )
       
-      // Add custom TURN server if configured via env
-      if (process.env.NEXT_PUBLIC_TURN_URL) {
-        iceServers.push({
-          urls: process.env.NEXT_PUBLIC_TURN_URL,
-          username: process.env.NEXT_PUBLIC_TURN_USERNAME || '',
-          credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || '',
-        })
-      }
+      console.log('[v0] ICE servers configured:', iceServers.length, 'servers')
       
       const newPeer = new Peer(stablePeerId, {
         host: peerHost,
