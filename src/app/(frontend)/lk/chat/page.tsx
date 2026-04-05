@@ -62,9 +62,9 @@ export default async function LkChatPage({
     redirect("/")
   }
 
-  // Filter to only confirmed appointments (active chats)
+  // Filter to only active appointments (confirmed, in_progress, completed)
   const activeAppointments = appointments.filter(
-    (a) => a.status === "confirmed" || a.status === "completed"
+    (a) => a.status === "confirmed" || a.status === "in_progress" || a.status === "completed"
   )
 
   return (
