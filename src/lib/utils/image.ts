@@ -25,13 +25,17 @@ export function resolveImageUrl(
   }
 
   // --- Payload API media URL ---
-  // Pattern: …/api/media/file/<filename>
+  // Pattern: /api/media/file/<filename> (without basePath)
+  // Need to prepend basePath if not already present
   const payloadMediaRegex = /\/api\/media\/file\//
   if (payloadMediaRegex.test(url)) {
-    // Replace `/api/media/file/` with `/media/`
-    // Пока что оставляю так
-    // return url.replace(/\/api\/media\/file\//, '/media/')
-    return url;
+    const base = getBasePath()
+    // If URL already has basePath, return as-is
+    if (base && url.startsWith(base)) {
+      return url
+    }
+    // Prepend basePath
+    return `${base}${url}`
   }
 
   // --- Local static asset (starts with `/`) ---
