@@ -413,11 +413,47 @@ export function VideoCall({
       
       console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, stablePeerId })
       
+      // ICE servers config - STUN and TURN for NAT traversal
+      const iceServers: RTCIceServer[] = [
+        // Google STUN servers
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        // OpenRelay TURN servers (free, public)
+        { 
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        { 
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        { 
+          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+      ]
+      
+      // Add custom TURN server if configured via env
+      if (process.env.NEXT_PUBLIC_TURN_URL) {
+        iceServers.push({
+          urls: process.env.NEXT_PUBLIC_TURN_URL,
+          username: process.env.NEXT_PUBLIC_TURN_USERNAME || '',
+          credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || '',
+        })
+      }
+      
       const newPeer = new Peer(stablePeerId, {
         host: peerHost,
         port: peerPort,
         path: peerPath,
-        secure: isSecure, 
+        secure: isSecure,
+        config: {
+          iceServers,
+        },
       })
 
       newPeer.on('open', (id) => {

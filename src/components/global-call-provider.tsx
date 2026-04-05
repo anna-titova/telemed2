@@ -130,7 +130,7 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
       console.warn('[GlobalCallProvider] Failed to get audio only:', err)
     }
     
-    toast.error('Не удалось получить доступ к камере или микрофону')
+    toast.error('Выдайте доступ к микрофону и камере для видеозвонка')
     return null
   }, [localStream, setLocalStream, toggleVideo])
 
@@ -165,14 +165,43 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
     try {
       const { default: PeerJS } = await import('peerjs')
       
+      // ICE servers config - STUN and TURN for NAT traversal
+      const iceServers: RTCIceServer[] = [
+        // Google STUN servers
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        // OpenRelay TURN servers (free, public)
+        { 
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        { 
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        { 
+          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+      ]
+      
+      // Add custom TURN server if configured via env
+      if (process.env.NEXT_PUBLIC_TURN_URL) {
+        iceServers.push({
+          urls: process.env.NEXT_PUBLIC_TURN_URL,
+          username: process.env.NEXT_PUBLIC_TURN_USERNAME || '',
+          credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || '',
+        })
+      }
+      
       const peerOptions = {
         debug: 2,
         config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun2.l.google.com:19302' },
-          ],
+          iceServers,
         },
       }
 
