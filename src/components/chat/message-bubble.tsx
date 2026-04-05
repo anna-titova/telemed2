@@ -3,6 +3,7 @@
 import { Check, CheckCheck, FileIcon, Download } from 'lucide-react'
 import type { ApiMessage, ApiMessageAttachment } from '@/lib/api/messages'
 import { cn } from '@/lib/utils'
+import { resolveImageUrl } from '@/lib/utils/image'
 
 interface MessageBubbleProps {
   message: ApiMessage
@@ -49,17 +50,19 @@ function AttachmentPreview({
   isOwn: boolean 
 }) {
   const isImage = isImageMimeType(attachment.mimeType)
+  // Resolve URL with basePath
+  const resolvedUrl = resolveImageUrl(attachment.url)
 
   if (isImage) {
     return (
       <a 
-        href={attachment.url} 
+        href={resolvedUrl} 
         target="_blank" 
         rel="noopener noreferrer"
         className="block"
       >
         <img
-          src={attachment.url}
+          src={resolvedUrl}
           alt={attachment.filename}
           className="max-w-full rounded-lg max-h-64 object-cover"
           style={{
@@ -73,7 +76,7 @@ function AttachmentPreview({
   // File attachment
   return (
     <a
-      href={attachment.url}
+      href={resolvedUrl}
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
