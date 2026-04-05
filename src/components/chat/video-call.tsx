@@ -456,23 +456,35 @@ export function VideoCall({
         { urls: 'stun:stun4.l.google.com:19302' }
       )
       
-      // Free TURN servers as fallback (may be unreliable)
-      // OpenRelay TURN servers
+      // Metered.ca TURN servers (your account)
       iceServers.push(
+        // Metered STUN
+        { urls: 'stun:secondniceee.metered.live:80' },
+        // Metered TURN servers
         { 
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:secondniceee.metered.live:80',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turn:openrelay.metered.ca:443',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:secondniceee.metered.live:80?transport=tcp',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:secondniceee.metered.live:443',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+        },
+        { 
+          urls: 'turn:secondniceee.metered.live:443?transport=tcp',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+        },
+        { 
+          urls: 'turns:secondniceee.metered.live:443',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         }
       )
       

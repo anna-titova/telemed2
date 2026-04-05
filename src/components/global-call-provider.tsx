@@ -171,21 +171,33 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun2.l.google.com:19302' },
-        // OpenRelay TURN servers (free, public)
+        // Metered STUN (your account)
+        { urls: 'stun:secondniceee.metered.live:80' },
+        // Metered TURN servers (your account)
         { 
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:secondniceee.metered.live:80',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turn:openrelay.metered.ca:443',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:secondniceee.metered.live:80?transport=tcp',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
         { 
-          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
+          urls: 'turn:secondniceee.metered.live:443',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+        },
+        { 
+          urls: 'turn:secondniceee.metered.live:443?transport=tcp',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
+        },
+        { 
+          urls: 'turns:secondniceee.metered.live:443',
+          username: 'secondniceee',
+          credential: '7RlM4IzimBIbxdMQEY9uI36f3mGL25dEW5nhbLbCD0caOz8l'
         },
       ]
       
