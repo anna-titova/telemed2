@@ -104,7 +104,7 @@ export function GlobalVideoCallOverlay() {
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
   const peerRef = useRef(peer)
-  const handleEndCallRef = useRef<() => void>()
+  const handleEndCallRef = useRef<(() => void) | undefined>(undefined)
 
   // Sync peerRef
   useEffect(() => {
