@@ -70,5 +70,5 @@ export function resolveImageUrl(
   }
 
   // Anything else (full external URL, blob:, data:, etc.) — pass through
-  return getBasePath() + url
+  return url
 }

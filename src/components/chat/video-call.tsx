@@ -5,7 +5,7 @@ import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, X, Wifi, WifiOff, Pause,
 import { Button } from '@/components/ui/button'
 import { useCallStore } from '@/stores/call-store'
 import { useSocket } from '@/components/socket-provider'
-import { usePeer } from '@/components/peer-provider'
+import { useGlobalCall } from '@/components/global-call-provider'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import {
@@ -80,8 +80,8 @@ export function VideoCall({
     return `${currentSenderType}-${currentSenderId}-${appointmentId}-${timestamp}`
   })
   
-  // Use peer provider for stream management
-  const { getMediaStream: getMediaStreamFromProvider, reconnectLocalStream } = usePeer()
+  // Use global call provider for stream management
+  const { getMediaStream: getMediaStreamFromProvider } = useGlobalCall()
   
   const {
     peerId,
