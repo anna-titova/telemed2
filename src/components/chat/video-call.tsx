@@ -552,12 +552,7 @@ export function VideoCall({
       // Google STUN servers (for NAT type discovery)
       iceServers.push(
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }r strict firewalls)
-        {
-          urls: 'turn:turn.anyfirewall.com:443?transport=tcp',
-          username: 'webrtc',
-          credential: 'webrtc'
-        }
+        { urls: 'stun:stun1.l.google.com:19302' }
       )
       
       console.log('[v0] ICE servers configured:', iceServers.length, 'servers')
