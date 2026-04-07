@@ -210,12 +210,21 @@ export function ChatWindow({
     const text = inputValue.trim()
     const hasAttachment = uploadedAttachment !== null
     
+    console.log('[v0] handleSend called:', { text, hasAttachment, uploadedAttachment, isUploading, selectedFile: selectedFile?.name })
+    
     // Need either text or attachment
-    if (!text && !hasAttachment) return
+    if (!text && !hasAttachment) {
+      console.log('[v0] Blocked: no text and no attachment')
+      return
+    }
     
     // Don't send while uploading
-    if (isUploading) return
+    if (isUploading) {
+      console.log('[v0] Blocked: still uploading')
+      return
+    }
 
+    console.log('[v0] Sending message...')
     sendMessage(appointment.id, text, uploadedAttachment?.id)
     setInputValue('')
     setSelectedFile(null)
