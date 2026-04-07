@@ -165,46 +165,14 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
     try {
       const { default: PeerJS } = await import('peerjs')
       
-      // ICE servers config - STUN and TURN for NAT traversal
+      // ICE servers config - custom TURN server
       const iceServers: RTCIceServer[] = [
-        // Google STUN servers
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        // ExpressTurn TURN server
         {
-          urls: 'turn:free.expressturn.com:3478',
-          username: '000000002090768353',
-          credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
-        },
-        // Numb TURN server
-        {
-          urls: 'turn:numb.viagenie.ca',
-          username: 'webrtc@live.com',
-          credential: 'muazkh'
-        },
-        // Bistri TURN server
-        {
-          urls: 'turn:turn.bistri.com:80',
-          username: 'homeo',
-          credential: 'homeo'
-        },
-        // Anyfirewall TURN (TCP 443 for strict firewalls)
-        {
-          urls: 'turn:turn.anyfirewall.com:443?transport=tcp',
-          username: 'webrtc',
-          credential: 'webrtc'
+          urls: 'turn:195.133.23.5:3478',
+          username: 'testuser',
+          credential: 'TestPass123'
         },
       ]
-      
-      // Add custom TURN server if configured via env
-      if (process.env.NEXT_PUBLIC_TURN_URL) {
-        iceServers.push({
-          urls: process.env.NEXT_PUBLIC_TURN_URL,
-          username: process.env.NEXT_PUBLIC_TURN_USERNAME || '',
-          credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || '',
-        })
-      }
       
       // PeerJS server configuration
       // Use your own PeerJS server instead of public 0.peerjs.com

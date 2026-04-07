@@ -280,11 +280,10 @@ export function VideoCall({
     
     const turnConfig: RTCConfiguration = {
       iceServers: [
-        // ExpressTurn TURN server
         {
-          urls: 'turn:free.expressturn.com:3478',
-          username: '000000002090768353',
-          credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
+          urls: 'turn:195.133.23.5:3478',
+          username: 'testuser',
+          credential: 'TestPass123'
         },
       ],
       iceTransportPolicy: 'relay' // Force relay to test TURN only
@@ -541,49 +540,19 @@ export function VideoCall({
       
       console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, stablePeerId })
       
-      // ICE servers config - STUN and TURN for NAT traversal
-      // Custom TURN server takes priority if configured
-      const iceServers: RTCIceServer[] = []
-      
-      // Add custom TURN server FIRST if configured (highest priority)
-      if (process.env.NEXT_PUBLIC_TURN_URL) {
-        console.log('[v0] Using custom TURN server:', process.env.NEXT_PUBLIC_TURN_URL)
-        iceServers.push({
-          urls: process.env.NEXT_PUBLIC_TURN_URL,
-          username: process.env.NEXT_PUBLIC_TURN_USERNAME || '',
-          credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || '',
-        })
-      }
+      // ICE servers config - custom TURN server
+      const iceServers: RTCIceServer[] = [
+        {
+          urls: 'turn:195.133.23.5:3478',
+          username: 'testuser',
+          credential: 'TestPass123'
+        },
+      ]
       
       // Google STUN servers (for NAT type discovery)
       iceServers.push(
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        { urls: 'stun:stun3.l.google.com:19302' },
-        { urls: 'stun:stun4.l.google.com:19302' }
-      )
-      
-      // ExpressTurn TURN server
-      iceServers.push(
-        {
-          urls: 'turn:free.expressturn.com:3478',
-          username: '000000002090768353',
-          credential: 'rnwsi6VGrXXHnpyQaCYWo9aNalc='
-        },
-        // Numb TURN server
-        {
-          urls: 'turn:numb.viagenie.ca',
-          username: 'webrtc@live.com',
-          credential: 'muazkh'
-        },
-        // Bistri TURN server
-        {
-          urls: 'turn:turn.bistri.com:80',
-          username: 'homeo',
-          credential: 'homeo'
-        },
-        // Anyfirewall TURN (TCP 443 for strict firewalls)
+        { urls: 'stun:stun1.l.google.com:19302' }r strict firewalls)
         {
           urls: 'turn:turn.anyfirewall.com:443?transport=tcp',
           username: 'webrtc',
