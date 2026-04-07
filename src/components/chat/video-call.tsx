@@ -549,10 +549,9 @@ export function VideoCall({
         },
       ]
       
-      // Google STUN servers (for NAT type discovery)
+      // Custom STUN server
       iceServers.push(
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
+        { urls: 'stun:195.133.23.5:3478' }
       )
       
       console.log('[v0] ICE servers configured:', iceServers.length, 'servers')
