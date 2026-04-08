@@ -764,6 +764,21 @@ export function VideoCall({
     }
   }, [status, currentCall, localStream, setupCallHandlers])
 
+  // When user answers and we get remotePeerId from socket, make the PeerJS call
+  // This handles the case where the user is answering and needs to initiate the PeerJS connection
+  useEffect(() => {
+    if (status === 'connecting' && remotePeerId && localStream && peerRef.current && !callInitiatedRef.current) {
+      callInitiatedRef.current = true
+      console.log('[PeerJS] User answered, making call to:', remotePeerId)
+      
+      const call = peerRef.current.call(remotePeerId, localStream)
+      setCurrentCall(call)
+      
+      const cleanup = setupCallHandlers(call)
+      return cleanup
+    }
+  }, [remotePeerId, status, localStream, setCurrentCall, setupCallHandlers])
+
   // Reconnect local stream when tab becomes visible again (e.g., after navigating away)
   useEffect(() => {
     if (status !== 'connected') return
