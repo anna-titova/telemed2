@@ -210,12 +210,21 @@ export function ChatWindow({
     const text = inputValue.trim()
     const hasAttachment = uploadedAttachment !== null
     
+    console.log('[v0] handleSend called:', { text, hasAttachment, uploadedAttachment, isUploading, selectedFile: selectedFile?.name })
+    
     // Need either text or attachment
-    if (!text && !hasAttachment) return
+    if (!text && !hasAttachment) {
+      console.log('[v0] Blocked: no text and no attachment')
+      return
+    }
     
     // Don't send while uploading
-    if (isUploading) return
+    if (isUploading) {
+      console.log('[v0] Blocked: still uploading')
+      return
+    }
 
+    console.log('[v0] Sending message...')
     sendMessage(appointment.id, text, uploadedAttachment?.id)
     setInputValue('')
     setSelectedFile(null)
@@ -498,7 +507,26 @@ export function ChatWindow({
   }
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div 
+      className={cn(
+        "flex flex-col h-full bg-background relative",
+        isDragging && "ring-2 ring-primary ring-inset"
+      )}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Global drag overlay */}
+      {isDragging && (
+        <div className="absolute inset-0 z-50 bg-primary/10 backdrop-blur-sm flex items-center justify-center pointer-events-none">
+          <div className="bg-card border-2 border-dashed border-primary rounded-xl p-8 flex flex-col items-center gap-3">
+            <Upload className="w-12 h-12 text-primary" />
+            <p className="text-lg font-medium text-foreground">Отпустите файл для загрузки</p>
+            <p className="text-sm text-muted-foreground">Поддерживаются изображения и документы до 10MB</p>
+          </div>
+        </div>
+      )}
+      
       {/* Video Call Overlay */}
       <VideoCall
         appointmentId={appointment.id}
@@ -827,7 +855,7 @@ export function ChatWindow({
               controls
               className="w-full max-h-80 rounded-lg bg-black"
             >
-              Ваш браузер не поддерживает воспроизведение видео
+              Ваш браузе�� не поддерживает воспроизведение видео
             </video>
           </div>
         )}
@@ -835,26 +863,8 @@ export function ChatWindow({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input with drag-drop support */}
-      <div 
-        className={cn(
-          "p-4 border-t border-border bg-card relative",
-          isDragging && "bg-primary/5 border-primary border-dashed"
-        )}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
-        {/* Drag overlay */}
-        {isDragging && (
-          <div className="absolute inset-0 flex items-center justify-center bg-primary/5 border-2 border-dashed border-primary rounded-lg z-10 pointer-events-none">
-            <div className="text-center">
-              <Upload className="w-8 h-8 text-primary mx-auto mb-2" />
-              <p className="text-sm font-medium text-primary">Перетащите файл сюда</p>
-            </div>
-          </div>
-        )}
-        
+      {/* Input area */}
+      <div className="p-4 border-t border-border bg-card">
         {/* Completed notice for client */}
         {isCompleted && currentSenderType === 'user' && (
           <div className="flex items-center gap-2 p-3 mb-3 rounded-lg bg-muted text-muted-foreground text-sm">

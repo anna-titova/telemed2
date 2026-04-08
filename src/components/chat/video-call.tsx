@@ -540,19 +540,19 @@ export function VideoCall({
       
       console.log('[v0] PeerJS config:', { peerHost, peerPort, peerPath, stablePeerId })
       
-      // ICE servers config - custom TURN server
+      // ICE servers config
       const iceServers: RTCIceServer[] = [
-        {
-          urls: 'turn:195.133.23.5:3478',
+        // Custom STUN (без авторизации)
+        { 
+          urls: 'stun:nice-sites.online:3478' 
+        },
+        // Custom TURN (с авторизацией, TLS)
+        { 
+          urls: 'turns:nice-sites.online:5349',
           username: 'testuser',
           credential: 'TestPass123'
-        },
+        }
       ]
-      
-      // Custom STUN server
-      iceServers.push(
-        { urls: 'stun:195.133.23.5:3478' }
-      )
       
       console.log('[v0] ICE servers configured:', iceServers.length, 'servers')
       

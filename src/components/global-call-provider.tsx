@@ -165,13 +165,18 @@ export function GlobalCallProvider({ children }: GlobalCallProviderProps) {
     try {
       const { default: PeerJS } = await import('peerjs')
       
-      // ICE servers config - custom TURN server
+      // ICE servers config
       const iceServers: RTCIceServer[] = [
-        {
-          urls: 'turn:195.133.23.5:3478',
+        // Custom STUN (без авторизации)
+        { 
+          urls: 'stun:nice-sites.online:3478' 
+        },
+        // Custom TURN (с авторизацией, TLS)
+        { 
+          urls: 'turns:nice-sites.online:5349',
           username: 'testuser',
           credential: 'TestPass123'
-        },
+        }
       ]
       
       // PeerJS server configuration
